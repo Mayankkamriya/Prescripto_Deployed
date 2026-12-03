@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import axios from "axios"
 import {toast} from 'react-toastify'
 
@@ -14,6 +14,7 @@ const AppContextProvider =(props) =>{
     const [appointments, setAppointments] = useState([])
     const [appointmentsLoading, setAppointmentsLoading] = useState(true)
     const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
+    const appointmentFilters = useRef({ search: '', status: '' })
 
 const getDoctorsData = async() =>{
     try {
@@ -46,11 +47,13 @@ const loadUserProfileData = async() =>{
     }
 }
 
-// one page of the logged in user's appointments (newest first, sorted by the server)
-const getUserAppointments = async (page = 1, limit = 5) =>{
+// one page of the logged in user's appointments (newest first, sorted by the server).
+// Passing `filters` ({search, status}) changes the filter; without it the last filter is kept.
+const getUserAppointments = async (page = 1, filters, limit = 5) =>{
+    if (filters) appointmentFilters.current = filters
     setAppointmentsLoading(true)
     try {
-      const {data} = await axios.get(backendUrl + '/api/user/appointments', {params:{page, limit}, headers:{token}})
+      const {data} = await axios.get(backendUrl + '/api/user/appointments', {params:{page, limit, ...appointmentFilters.current}, headers:{token}})
 
       if (data.success) {
         setAppointments(JSON.parse(atob(data.data)));

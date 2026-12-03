@@ -4,6 +4,7 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import Loader from '../components/Loader.jsx'
 import Pagination from '../components/Pagination.jsx'
+import ListFilters from '../components/ListFilters.jsx'
 
 const months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -11,6 +12,13 @@ const MyAppointment = () => {
   const { token, backendUrl, currencySymbol, getUserAppointments, appointments, appointmentsLoading, appointmentPage, cancelAppointment } = useContext(AppContext)
   const [visibleAppointmentId, setVisibleAppointmentId] = useState(null)
   const [payingId, setPayingId] = useState(null)
+  const [now, setNow] = useState(Date.now())
+
+  // keeps the "pay within" countdown fresh
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
 
   const handlePayment = async (appointmentId) => {
     setPayingId(appointmentId)
@@ -35,7 +43,7 @@ const MyAppointment = () => {
   }
 
   useEffect(() => {
-    if (token) getUserAppointments(1)
+    if (token) getUserAppointments(1, { search: '', status: '' })
   }, [token])
 
   const changePage = (page) => {
@@ -51,13 +59,21 @@ const MyAppointment = () => {
     <div className='m-4'>
       <p className='pb-3 mt-12 font-medium text-zinc-700 border-b'>My Appointments</p>
 
+      <div className='mt-3'>
+        <ListFilters
+          placeholder='Search by doctor name'
+          statusOptions={[['upcoming', 'Upcoming'], ['unpaid', 'Waiting for payment'], ['paid', 'Paid'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]}
+          onChange={(filters) => getUserAppointments(1, filters)}
+        />
+      </div>
+
       <div>
         {appointmentsLoading ? (
           <div className='flex justify-center items-center h-96'>
             <Loader />
           </div>
         ) : appointments.length === 0 ? (
-          <p className='py-16 text-center text-gray-500'>You have no appointments yet.</p>
+          <p className='py-16 text-center text-gray-500'>No appointments found.</p>
         ) : (
           appointments.map((item) => (
             <div className='grid grid-cols-[1fr_2fr] gap-4 sm:flex sm:gap-6 py-2 border-b' key={item._id}>
@@ -76,7 +92,14 @@ const MyAppointment = () => {
 
               <div className='flex flex-col gap-2 justify-center'>
                 {item.payment && !item.isCompleted && <button className='sm:min-w-48 py-2 border rounded text-stone-500 bg-indigo-100'>Paid</button>}
-                {!item.cancelled && !item.payment && !item.isCompleted && (
+                {!item.cancelled && !item.payment && !item.isCompleted && item.expiresAt && (
+                  <p className={`text-xs text-center ${item.expiresAt > now ? 'text-amber-600' : 'text-red-500'}`}>
+                    {item.expiresAt > now
+                      ? `Pay within ${Math.max(Math.ceil((item.expiresAt - now) / 60000), 1)} min to keep this slot`
+                      : 'Payment time is over, this slot is being released'}
+                  </p>
+                )}
+                {!item.cancelled && !item.payment && !item.isCompleted && !(item.expiresAt && item.expiresAt <= now) && (
                   <button
                     disabled={payingId === item._id}
                     onClick={() => handlePayment(item._id)}
@@ -104,12 +127,18 @@ const MyAppointment = () => {
                 )}
 
                 {!item.cancelled && !item.isCompleted && (
-                  <button onClick={() => cancelAppointment(item._id)} className='text-sm text-stone-500 text-center sm:min-w-48 py-2 border rounded hover:bg-red-600 hover:text-white transition-all duration-300'>
+                  <button onClick={() => { if (!item.payment || window.confirm('Cancel this appointment? Your payment will be refunded.')) cancelAppointment(item._id) }} className='text-sm text-stone-500 text-center sm:min-w-48 py-2 border rounded hover:bg-red-600 hover:text-white transition-all duration-300'>
                     Cancel appointment
                   </button>
                 )}
 
                 {item.cancelled && !item.isCompleted && <button className='sm:min-w-48 py-2 border border-red-500 rounded text-red-500'>Appointment Cancelled</button>}
+                {item.cancelled && item.cancelReason && <p className='text-xs text-center text-gray-500 max-w-48'>{item.cancelReason}</p>}
+                {item.cancelled && item.refund && (
+                  <p className='text-xs text-center font-medium text-indigo-600'>
+                    {item.refund.state === 'COMPLETED' ? `Refunded ${currencySymbol}${item.refund.amount}` : item.refund.state === 'FAILED' ? 'Refund failed, please contact support' : 'Refund is being processed'}
+                  </p>
+                )}
                 {item.isCompleted && <button className='sm:min-w-48 py-2 border border-green-500 rounded text-green-500'>Completed</button>}
               </div>
             </div>

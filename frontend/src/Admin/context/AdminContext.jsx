@@ -1,4 +1,4 @@
-import {  createContext, useState } from "react";
+import {  createContext, useRef, useState } from "react";
 import axios from "axios";
 import {toast} from 'react-toastify'
 
@@ -9,6 +9,7 @@ const [atoken,setAtoken] = useState(localStorage.getItem('aToken')? localStorage
 const [doctors, setDoctors] = useState([])
 const [appointments, setAppointments] = useState([])
 const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
+const appointmentFilters = useRef({ search: '', status: '' })
 const [dashData, setdashData] = useState(false)
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL
@@ -45,9 +46,11 @@ const changedAvailability = async (docId)=>{
     }
 }
 
-const getAllAppointments = async (page = 1, limit = 10) =>{
+// passing `filters` ({search, status}) changes the filter; without it the last filter is kept
+const getAllAppointments = async (page = 1, filters, limit = 10) =>{
+    if (filters) appointmentFilters.current = filters
     try {
-        const {data} = await axios.get(backendUrl +'/api/admin/appointments', {params:{page, limit}, headers:{atoken}})
+        const {data} = await axios.get(backendUrl +'/api/admin/appointments', {params:{page, limit, ...appointmentFilters.current}, headers:{atoken}})
 
         if (data.success) {
             setAppointments(data.appointments)

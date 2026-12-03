@@ -5,6 +5,8 @@ import { AdminContext } from '../../context/AdminContext'
 const DoctorsList = () => {
   const {atoken,getAllDoctors,doctors,changedAvailability} = useContext(AdminContext)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [availability, setAvailability] = useState('')
   const PAGE_SIZE = 8
 
   useEffect(()=>{
@@ -13,12 +15,25 @@ const DoctorsList = () => {
     }
   },[atoken])
 
+const filtered = doctors.filter((d) =>
+  (!search || `${d.name} ${d.speciality}`.toLowerCase().includes(search.toLowerCase())) &&
+  (!availability || (availability === 'available') === d.available)
+)
+
 return (
 <div className='m-5 max-h-[90vh] overflow-y-scroll'>
   <h1 className='text-lg font-medium'>All Doctors</h1>
+  <div className='flex flex-wrap gap-2 mt-3'>
+    <input value={search} onChange={(e)=>{ setSearch(e.target.value); setPage(1) }} placeholder='Search name or speciality' className='border rounded px-3 py-1.5 text-sm w-full sm:w-64 bg-white' />
+    <select value={availability} onChange={(e)=>{ setAvailability(e.target.value); setPage(1) }} className='border rounded px-3 py-1.5 text-sm bg-white'>
+      <option value=''>All</option>
+      <option value='available'>Available</option>
+      <option value='unavailable'>Not available</option>
+    </select>
+  </div>
   <div className='w-full flex flex-wrap gap-4 pt-5 gap-y-6'>
-    {   doctors.length > 0 ? (
-      doctors.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item)=>(
+    {   filtered.length > 0 ? (
+      filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item)=>(
         <div className='border border-indigo-200 rounded-xl max-w-56 overflow-hidden cursor-pointer group' key={item._id}>
           <img className='bg-indigo-50 group-hover:bg-primary transition-all duration-500' src={item.image} alt="" />
           <div className='p-4'>
@@ -35,7 +50,7 @@ return (
       <p>No doctors found</p>
     )}
   </div>
-  <Pagination page={page} pages={Math.ceil(doctors.length / PAGE_SIZE)} onPageChange={setPage} />
+  <Pagination page={page} pages={Math.ceil(filtered.length / PAGE_SIZE)} onPageChange={setPage} />
 </div>
 )}
 

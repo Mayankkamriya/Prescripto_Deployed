@@ -43,8 +43,11 @@ const navigate = useNavigate()
 
     //setting hours
   if(today.getDate() === currentDate.getDate()){
-    currentDate.setHours(currentDate.getHours() > 10 ? currentDate.getHours()+1 :10 )
-    currentDate.setMinutes(currentDate.getMinutes() >30 ? 30 : 0)
+    // first slot today: the next half hour, but never before 10:00
+    currentDate = new Date(today)
+    currentDate.setSeconds(0, 0)
+    currentDate.setMinutes(today.getMinutes() < 30 ? 30 : 60)
+    if (currentDate.getHours() < 10) currentDate.setHours(10, 0, 0, 0)
   } else{
     currentDate.setHours(10)
     currentDate.setMinutes(0)
@@ -98,10 +101,22 @@ const bookAppointment = async () =>{
     const { data } = await axios.post(backendUrl + '/api/user/book-appointment', {docId, slotDate, slotTime}, {headers:{token}} )
 
     if (slotTime && data.success) {
-      toast.success(data.message)
-      navigate('/my-appointment')
-      getUserAppointments()
       getDoctorsData()
+      toast.success('Slot reserved for 15 minutes, please complete the payment')
+
+      // open the payment straight away
+      try {
+        const pay = await axios.post(backendUrl + '/api/user/create-order', {appointmentId: data.appointmentId}, {headers:{token}})
+        if (pay.data.success && pay.data.url) {
+          window.location.href = pay.data.url
+          return
+        }
+        toast.error(pay.data.message || 'Could not open the payment, you can pay from My Appointments')
+      } catch (payError) {
+        toast.error(payError.message)
+      }
+      navigate('/my-appointment')
+      getUserAppointments(1)
 
     } else {
       if (!slotTime) {

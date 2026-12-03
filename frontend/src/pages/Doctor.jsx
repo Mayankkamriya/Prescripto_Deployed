@@ -8,6 +8,9 @@ const Doctor = () => {
   const {speciality} = useParams()
   const [filterDoc, setFilterDoc ]= useState([])
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [onlyAvailable, setOnlyAvailable] = useState(false)
+  const [sort, setSort] = useState('')
   const PAGE_SIZE = 12
   const navigate = useNavigate()
   const {doctors} = useContext(AppContext)
@@ -16,6 +19,11 @@ const Doctor = () => {
     setPage(1)
     setFilterDoc(speciality ? doctors.filter(doc => doc.speciality === speciality) : doctors)
   }
+
+  // search / availability / sort are applied on top of the speciality filter
+  const visibleDocs = filterDoc
+    .filter((d) => (!search || `${d.name} ${d.speciality}`.toLowerCase().includes(search.toLowerCase())) && (!onlyAvailable || d.available))
+    .sort((a, b) => (sort === 'low' ? a.fees - b.fees : sort === 'high' ? b.fees - a.fees : 0))
 
   useEffect(()=>{
     applyFilter()
@@ -42,8 +50,19 @@ const Doctor = () => {
     </div>
   ) : (
     <div className="w-full">
+    <div className='flex flex-wrap items-center gap-2 mb-4'>
+      <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} maxLength={60} placeholder='Search doctor or speciality' className='border rounded px-3 py-1.5 text-sm w-full sm:w-64' />
+      <label className='flex items-center gap-1 text-sm text-gray-600'>
+        <input type='checkbox' checked={onlyAvailable} onChange={(e) => { setOnlyAvailable(e.target.checked); setPage(1) }} /> Available only
+      </label>
+      <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1) }} className='border rounded px-3 py-1.5 text-sm'>
+        <option value=''>Sort by</option>
+        <option value='low'>Fees: low to high</option>
+        <option value='high'>Fees: high to low</option>
+      </select>
+    </div>
     <div className="w-full grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 gap-y-6">
-      {filterDoc.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
+      {visibleDocs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
         <div
           onClick={() => navigate(`/my-appointment/${item._id}`)}
           className="border border-blue-200 rounded-xl overflow-hidden cursor-pointer hover:translate-y-[-10px] transition-all duration-500"
@@ -69,8 +88,8 @@ const Doctor = () => {
         </div>
       ))}
     </div>
-    {filterDoc.length === 0 && <p className="text-gray-500 py-10 text-center">No doctors found.</p>}
-    <Pagination page={page} pages={Math.ceil(filterDoc.length / PAGE_SIZE)} onPageChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+    {visibleDocs.length === 0 && <p className="text-gray-500 py-10 text-center">No doctors found.</p>}
+    <Pagination page={page} pages={Math.ceil(visibleDocs.length / PAGE_SIZE)} onPageChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
     </div>
   )
 }

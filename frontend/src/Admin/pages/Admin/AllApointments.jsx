@@ -3,6 +3,7 @@ import { AdminContext } from '../../context/AdminContext'
 import { AppContext } from '../../context/AppContext'
 import { assets } from '../../assets/assets'
 import Pagination from '../../../components/Pagination.jsx'
+import ListFilters from '../../../components/ListFilters.jsx'
 
 const AllApointments = () => {
   const {atoken, appointments, appointmentPage, getAllAppointments, cancelAppointment, CompleteAppointment} = useContext(AdminContext)
@@ -10,7 +11,7 @@ const AllApointments = () => {
 
   useEffect(()=>{
     if (atoken) {
-      getAllAppointments(1)
+      getAllAppointments(1, { search: '', status: '' })
     }
   },[atoken])
 
@@ -18,6 +19,7 @@ const AllApointments = () => {
 return (
 <div className='w-full max-w-6xl m-5'>
   <p className='mb-3 text-lg font-medium'>All Appointments</p>
+  <ListFilters placeholder='Search patient or doctor' statusOptions={[['upcoming', 'Upcoming'], ['unpaid', 'Waiting for payment'], ['paid', 'Paid'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]} onChange={(filters)=> getAllAppointments(1, filters)} />
     <div className='bg-white border rounded text-sm max-h-[80vh] min-h-[60vh] overflow-y-scroll'>
       <div className='hidden sm:grid grid-cols-[0.5fr_3fr_1fr_3fr_3fr_1fr_1fr] grid-flow-col py-3 px-6 border-b'>
         <p>#</p>
@@ -50,6 +52,7 @@ return (
               <div className=''>
                 <p className='text-gray-00 text-sm font-medium'>Paid</p>
                 <p className='text-red-400 text-xs font-medium'>Cancelled</p>
+                {item.refund && <p className='text-indigo-500 text-xs'>{item.refund.state === 'COMPLETED' ? 'Refunded' : item.refund.state === 'FAILED' ? 'Refund failed!' : 'Refund pending'}</p>}
               </div>
               :
             <p className='text-red-400 text-xs font-medium'>Cancelled</p> 

@@ -13,6 +13,8 @@ import AdminContextProvider from './Admin/context/AdminContext.jsx'
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
+    // show the server's own message (e.g. "Too many attempts...") instead of "Request failed with status code 429"
+    if (error.response?.data?.message) error.message = error.response.data.message
     if (error.response?.status === 401) {
       const h = error.config?.headers || {}
       if (h.token) localStorage.removeItem('token')

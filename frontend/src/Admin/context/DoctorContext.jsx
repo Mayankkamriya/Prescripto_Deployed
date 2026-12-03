@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useRef, useState } from "react";
 import axios from "axios";
 import {toast} from 'react-toastify'
 
@@ -11,13 +11,16 @@ const DoctorContextProvider =(props) =>{
     const [appointments, setAppointments] = useState([])
     const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
     const [appointmentsLoading, setAppointmentsLoading] = useState(true)
+    const appointmentFilters = useRef({ search: '', status: '' })
     const [dashData, setDashData] = useState(false)
     const [ProfileData, setProfileData] = useState(false)
 
-const getAppointments = async (page = 1, limit = 10) => {
+// passing `filters` ({search, status}) changes the filter; without it the last filter is kept
+const getAppointments = async (page = 1, filters, limit = 10) => {
+    if (filters) appointmentFilters.current = filters
     setAppointmentsLoading(true)
     try {
-        const { data } = await axios.get(`${backendUrl}/api/doctor/appointments`, {params:{page, limit}, headers:{dToken} });
+        const { data } = await axios.get(`${backendUrl}/api/doctor/appointments`, {params:{page, limit, ...appointmentFilters.current}, headers:{dToken} });
 
         if (data.success) {
             setAppointments(data.appointments)

@@ -11,10 +11,16 @@ const DoctorProfile = () => {
 
 const [isEdit, setisEdit] = useState(false)
 
+// older doctors may have the address stored as a JSON string
+let addr = ProfileData?.address || {}
+if (typeof addr === 'string') {
+  try { addr = JSON.parse(addr) } catch { addr = { line1: addr } }
+}
+
 const handleUpdateProfile = async () =>{
   try {
     const updateData = {
-    address: ProfileData.address ,
+    address: addr,
     fees: ProfileData.fees,
     available: ProfileData.available,
     }
@@ -69,10 +75,9 @@ return ProfileData && (
       <div className='flex gap-2 py-2'>
        <p>Address:</p>
        <p className='text-sm'>
-          {isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address: e.target.value}))} value={ProfileData.address} /> : ProfileData.address}
-           {/*  { isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address,line1:e.target.value}))} value={ProfileData.address.line1} /> : ProfileData.address.line1} */}
-          {/* <br /> */}
-           {/*  { isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address,line2:e.target.value}))} value={ProfileData.address.line2} /> : ProfileData.address.line2} */}
+          { isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address: {...addr, line1: e.target.value}}))} value={addr.line1 || ''} /> : addr.line1}
+          <br />
+          { isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address: {...addr, line2: e.target.value}}))} value={addr.line2 || ''} /> : addr.line2}
            </p>
       </div>
 
