@@ -13,15 +13,15 @@ const appointmentSchema = new mongoose.Schema({
   payment: { type: Boolean, default: false },
   isCompleted: { type: Boolean, default: false },
 
- // Embedded payment details
-//  paymentDetails: {
-//   transactionId: { type: String },
-//   success: { type: Boolean, default: false },
-//   date: { type: Date },
-//   amount: { type: Number },
-//   appointmentId: { type: String },
-// }
-
+  // payment details, filled in by the payment gateway flow
+  paymentDetails: {
+    orderId: { type: String },
+    transactionId: { type: String },
+    amount: { type: Number },
+    state: { type: String }, // PENDING | COMPLETED | FAILED
+    mockState: { type: String }, // only used by the built-in test gateway
+    date: { type: Number },
+  },
 });
 
 const appointmentModel = 

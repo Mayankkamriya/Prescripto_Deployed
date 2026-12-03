@@ -4,11 +4,8 @@ import doctorModel from '../models/doctorModel.js'
 import appointmentModel from '../models/appointmentModel.js'
 import { uploadBuffer } from '../config/cloudinary.js'
 import jwt from 'jsonwebtoken';
-import axios from 'axios'
-import crypto from 'crypto'
 import validator from 'validator'
 
-const backendUrl = process.env.VITE_BACKEND_URL ;
 // console.log('process.env.VITE_BACKEND_URL1....', process.env.VITE_BACKEND_URL)
 
 //API to register user 
@@ -206,10 +203,6 @@ const listAppointment = async (req,res) =>{
 }
 
 
-let salt_key = process.env.PHONEPE_MERCHANT_KEY
-let merchant_id = process.env.PHONEPE_MERCHANT_ID
-
-
 // API to cancel appointment
 const cancelAppointment = async (req, res)=>{
     
@@ -244,173 +237,5 @@ try {
 
 }
 
-const paymentPhonePe = async (req, res) => {
-    try {
-      const { appointmentId,transactionId, MUID } = req.body;
-      const appointmentData = await appointmentModel.findById(appointmentId);
-  
-      if (!appointmentData || appointmentData.cancelled) {
-        return res.json({ success: false, message: "Appointment Cancelled or not found" });
-      }
-      
-    const  redirectUrl = process.env.VITE_BACKEND_URL
-    // console.log('process.env.VITE_BACKEND_URL2....', process.env.VITE_BACKEND_URL)
-
-    const data = {
-      merchantId: merchant_id,
-      merchantTransactionId: transactionId,
-      amount: appointmentData.amount*100,
-      redirectUrl: `${redirectUrl}/api/user/status?id=${transactionId}&appointmentId=${appointmentId}`,
-      redirectMode: "POST",
-      paymentInstrument: {
-        type: "PAY_PAGE",
-      },
-      };
-
-    const KeyIndex =1
-
-    // Base64 encode the payload
-    const payload = JSON.stringify(data)
-    const payloadMain = Buffer.from(payload).toString("base64");
-
-    // Generate X-VERIFY checksum
-    const string = payloadMain + "/pg/v1/pay" + salt_key;
-    const sha256 = crypto.createHash('sha256').update(string).digest('hex')
-    const checksum = sha256+ '###' + KeyIndex
- 
-  const prod_URL = `${process.env.VITE_PHONEPE_URL}/pay`;
-
-  const option = {
-    method: 'POST',
-    url:prod_URL,
-    headers: {
-        accept : 'application/json',
-        'Content-Type': 'application/json',
-        'X-VERIFY': checksum
-    },
-    data :{
-        request : payloadMain
-    }
-  }
-
-      // Call to PhonePe API to create an order
-    axios
-    .request(option)
-    .then( async(response)=> {  
-      res.json(response.data)
-
-    })
-    .catch(function (error) {
-      console.error(error.message);
-    });
-  } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
-  }
-};
-
-const paymentstatus= async (req, res) => {
-
-try{
-      const merchantTransactionId = req.query.id;
-      const merchantId = merchant_id
-     const appointmentId  = req.query.appointmentId
-
-const successUrl="http://localhost:5173/my-appointment"
-const failureUrl="http://localhost:5173/contact"
-
-  const keyIndex = 1
-  const string  = `/pg/v1/status/${merchantId}/${merchantTransactionId}` + process.env.PHONEPE_MERCHANT_KEY
-  const sha256 = crypto.createHash('sha256').update(string).digest('hex')
-  const checksum = sha256 + '###' + keyIndex
-
-  const prod_URL_status = `${process.env.VITE_PHONEPE_URL}/status`;
-  const option = {
-      method: 'GET',
-      url:`${prod_URL_status}/${merchantId}/${merchantTransactionId}`,
-      headers: {
-          'accept' : 'application/json',
-          'Content-Type': 'application/json',
-          'X-VERIFY': checksum,
-          'X-MERCHANT-ID': merchantId 
-      },
-  }
-
-const response = await axios(option)
-
-    if (response.data.success){
-         
-      // res.json({message: "payment successfull", data: response.data}) //black page crome
-      
-      // console.log('response.data....',response.data)
-      const paymentDetails = {
-        transactionId: response.data.data.transactionId || "N/A",
-        amount: response.data.data.amount/100 || 0, // Convert if necessary
-        success: response.data.data.state === "COMPLETED" || "FAILED",
-        appointmentId: appointmentId,
-        date: new Date().toLocaleString(),
-      };
-
-//   //      // Update appointment with payment details
-//   // await appointmentModel.findByIdAndUpdate(appointmentId, {
-//   //   paymentDetails,
-//   // });
-  
-//       // const paymentDetails = encodeURIComponent(JSON.stringify(response.data));
-//       // console.log('paymentDetails....',paymentDetails)
-
-await verifyPhonePePayment (response.data,appointmentId)
-      
-      const successredirecturl = process.env.VITE_FRONTEND_URL
-// console.log('process.env.VITE_FRONTEND_URL3....', process.env.VITE_FRONTEND_URL)
-
-      // res.redirect(`${successredirecturl}/my-appointment?paymentDetails=${encodeURIComponent(JSON.stringify(paymentDetails))}`);
-     res.redirect(`${successredirecturl}/PaymentSuccess?paymentDetails=${encodeURIComponent(JSON.stringify(paymentDetails))}`);
-
-
-    }else{
-      
-      const successredirecturl = process.env.VITE_FRONTEND_URL
-// console.log('process.env.VITE_FRONTEND_URL4....', process.env.VITE_FRONTEND_URL)
-
-        return res.redirect(`${successredirecturl}/`)
-    }
-
-} catch (error){
-  console.log('error in /status route',error)
-}
-
-};
-
-
-const verifyPhonePePayment = async (responseData, appointmentId) => {
-    try {
-      
-      // const { paymentId, orderId, state } = req.body; 
-      const state = responseData.data.state
-
-      console.log('responseData in verifypayment......',responseData)
-        if (state === 'COMPLETED') {
-
-        const appointmentData = await appointmentModel.findById(appointmentId);
-          if (appointmentData) {
-            await appointmentModel.findByIdAndUpdate(appointmentId, { payment: true });
-            // console.log(`Appointment with ID ${appointmentId} marked as Paid.`);
-          } else {
-            console.log("Appointment not found.");
-          }
-        // res.json({ success: true, message: "Payment Successful" });
-
-      } else {
-        // res.json({ success: false, message: "Payment failed" });
-      }
-    } catch (error) {
-      console.log(error);
-      // res.json({ success: false, message: error.message });
-    }
-  };
-
-
 export {registerUser, loginUser, getProfile, updateProfile,
-    bookAppointment, listAppointment, cancelAppointment,
-    paymentPhonePe, verifyPhonePePayment, paymentstatus }
+    bookAppointment, listAppointment, cancelAppointment }
