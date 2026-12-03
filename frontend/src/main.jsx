@@ -2,11 +2,27 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import { BrowserRouter } from 'react-router-dom'
+import axios from 'axios'
 import  AppContextProvider  from './context/AppContext.jsx';
 
 import AdminAppContextProvider from './Admin/context/AppContext.jsx'
 import DoctorContextProvider from './Admin/context/DoctorContext.jsx'
 import AdminContextProvider from './Admin/context/AdminContext.jsx'
+
+// when the server says the session is invalid/expired, log out and go back to the start
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      const h = error.config?.headers || {}
+      if (h.token) localStorage.removeItem('token')
+      if (h.atoken) localStorage.removeItem('aToken')
+      if (h.dtoken) localStorage.removeItem('dToken')
+      if (h.token || h.atoken || h.dtoken) window.location.href = '/'
+    }
+    return Promise.reject(error)
+  }
+)
 
 const rootElement = document.getElementById('root');
 if (rootElement) {

@@ -5,25 +5,25 @@ import {toast} from 'react-toastify'
 export const AppContext = createContext()
 const AppContextProvider =(props) =>{
 
-    const currencySymbol ='$'
+    const currencySymbol ='₹'
     const backendUrl = import.meta.env.VITE_BACKEND_URL
     const [doctors,setDoctors] = useState([])
     const [token, setToken] = useState( localStorage.getItem('token')?localStorage.getItem('token'): false)
 
     const [userData, setUserData] = useState(false)
-    const [appointments, setAppointments] = useState([]) 
+    const [appointments, setAppointments] = useState([])
+    const [appointmentsLoading, setAppointmentsLoading] = useState(true)
+    const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
 
 const getDoctorsData = async() =>{
     try {
         const {data} = await axios.get(backendUrl + '/api/doctor/list')
         if (data.success) {
-            const decodedData = JSON.parse(atob(data.data));
-            setDoctors(decodedData);
-            // setDoctors(data.doctors)
+            setDoctors(JSON.parse(atob(data.data)));
         } else {
             toast.error(data.message)
         }
-        
+
     } catch (error) {
         console.log(error)
         toast.error(error.message)
@@ -35,13 +35,9 @@ const loadUserProfileData = async() =>{
 
         const {data} = await axios.get(backendUrl+ '/api/user/getProfile', {headers:{token}})
         if (data.success) {
-
-            const userData = JSON.parse(atob(data.data));
-            setUserData(userData);
-            // setUserData(data.userData)
-
+            setUserData(JSON.parse(atob(data.data)));
         } else {
-            toast.error(error.message)
+            toast.error(data.message)
         }
 
     } catch (error) {
@@ -50,38 +46,40 @@ const loadUserProfileData = async() =>{
     }
 }
 
-const getUserAppointments = async () =>{
+// one page of the logged in user's appointments (newest first, sorted by the server)
+const getUserAppointments = async (page = 1, limit = 5) =>{
+    setAppointmentsLoading(true)
     try {
-      const {data} = await axios.get(backendUrl + '/api/user/appointments', {headers:{token}})
-      
-      if (data.success) {
-        const decodedData = JSON.parse(atob(data.data));
-        setAppointments(decodedData.reverse());
+      const {data} = await axios.get(backendUrl + '/api/user/appointments', {params:{page, limit}, headers:{token}})
 
-        // if we are not encodeing and decodeing it
-        // setAppointments(data.appointments.reverse())
-    } 
-    
-    } catch (error) {
-      console.log(error)
-      toast.error(error.message)
-    }
-  }
- 
-  const cancelAppointment = async (appointmentId) =>{
-    
-    try {
-      const {data} = await axios.post(backendUrl + '/api/user/cancel-appointment', {appointmentId}, {headers:{token}})
-      
       if (data.success) {
-        toast.success(data.message)
-        getUserAppointments()
-        getDoctorsData()
-  
+        setAppointments(JSON.parse(atob(data.data)));
+        setAppointmentPage({ page: data.page, pages: data.pages, total: data.total })
       } else {
         toast.error(data.message)
       }
-  
+    } catch (error) {
+      console.log(error)
+      toast.error(error.message)
+    } finally {
+      setAppointmentsLoading(false)
+    }
+  }
+
+  const cancelAppointment = async (appointmentId) =>{
+
+    try {
+      const {data} = await axios.post(backendUrl + '/api/user/cancel-appointment', {appointmentId}, {headers:{token}})
+
+      if (data.success) {
+        toast.success(data.message)
+        getUserAppointments(appointmentPage.page)
+        getDoctorsData()
+
+      } else {
+        toast.error(data.message)
+      }
+
     } catch (error) {
       console.log(error)
       toast.error(error.message)
@@ -93,7 +91,8 @@ const value={ doctors, currencySymbol,
     backendUrl, token ,setToken,
     userData, setUserData, loadUserProfileData,
     getDoctorsData, getUserAppointments, appointments,
-    setAppointments, cancelAppointment }
+    setAppointments, cancelAppointment,
+    appointmentsLoading, appointmentPage }
 
 useEffect(()=>{
     getDoctorsData()

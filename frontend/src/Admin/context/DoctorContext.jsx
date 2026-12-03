@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useState } from "react";
 import axios from "axios";
 import {toast} from 'react-toastify'
 
@@ -9,30 +9,39 @@ const DoctorContextProvider =(props) =>{
      
     const [dToken, setDToken] = useState(localStorage.getItem('dToken')? localStorage.getItem('dToken') :'')
     const [appointments, setAppointments] = useState([])
+    const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
+    const [appointmentsLoading, setAppointmentsLoading] = useState(true)
     const [dashData, setDashData] = useState(false)
     const [ProfileData, setProfileData] = useState(false)
 
-const getAppointments = async () => {
+const getAppointments = async (page = 1, limit = 10) => {
+    setAppointmentsLoading(true)
+    try {
+        const { data } = await axios.get(`${backendUrl}/api/doctor/appointments`, {params:{page, limit}, headers:{dToken} });
 
- try {
-    const data  = await axios.get(`${backendUrl}/api/doctor/appointments`, {headers:{dToken} }); 
-    
-    setAppointments(data.data)
-    console.log('setAppointments   :',data.data)
-    // getAppointments()
+        if (data.success) {
+            setAppointments(data.appointments)
+            setAppointmentPage({ page: data.page, pages: data.pages, total: data.total })
+        } else {
+            toast.error(data.message)
+        }
     } catch (error) {
         console.log(error)
         toast.error(error.message)
+    } finally {
+        setAppointmentsLoading(false)
     }
  }
-    
+
 const CompleteAppointment = async (appointmentId) =>{
     try {
-        const data  = await axios.post(backendUrl+'/api/doctor/complete-appointment', {appointmentId}, {headers:{dToken} }); 
+        const { data } = await axios.post(backendUrl+'/api/doctor/complete-appointment', {appointmentId}, {headers:{dToken} });
 
         if (data.success) {
             toast.success(data.message)
-            getAppointments()
+            getAppointments(appointmentPage.page)
+        } else {
+            toast.error(data.message)
         }
     } catch (error) {
         console.log(error)
@@ -40,27 +49,21 @@ const CompleteAppointment = async (appointmentId) =>{
     }
 }
 
-  
 const CancelAppointment = async (appointmentId) =>{
     try {
-        const data  = await axios.post(backendUrl+'/api/doctor/cancel-appointment', {appointmentId}, {headers:{dToken} }); 
+        const { data } = await axios.post(backendUrl+'/api/doctor/cancel-appointment', {appointmentId}, {headers:{dToken} });
 
         if (data.success) {
             toast.success(data.message)
-            getAppointments()
+            getAppointments(appointmentPage.page)
+        } else {
+            toast.error(data.message)
         }
     } catch (error) {
         console.log(error)
         toast.error(error.message)
     }
 }
-
-
- useEffect(() => {
-    if (dToken) {
-      getAppointments();
-    }
-  }, [dToken]);
 
 const getDashData = async () =>{
     try {
@@ -75,22 +78,20 @@ const getDashData = async () =>{
     
     } catch (error) {
       console.log(error)
-      res.json({success:false, message:error.message})
+      toast.error(error.message)
     }
   }
 
 const getProfileData = async () =>{
   try {
      const {data} = await axios.get(backendUrl + '/api/doctor/profile', {headers: {dToken}})
-     console.log('getProfileData  :',data)
-    if (data.success) {
+     if (data.success) {
       setProfileData(data.ProfileData)
-      console.log(data.ProfileData)
     }
 
     } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    toast.error(error.message)
   }
 }
 
@@ -102,7 +103,6 @@ const updateProfile = async (updateData) => {
 
     const { data } = await axios.post(url, updateData, {headers: {dToken}},);
 
-    console.log("API Response of updateProfile:", data);
     if (data.success) {
       getProfileData(); // Refresh profile data after update
       return { success: true, message: data.message };
@@ -118,7 +118,7 @@ const updateProfile = async (updateData) => {
 };
 
     const value={ dToken, backendUrl, getAppointments, 
-        appointments, setDToken, setAppointments, 
+        appointments, appointmentPage, appointmentsLoading, setDToken, setAppointments, 
         CancelAppointment, CompleteAppointment,
         dashData, setDashData, getDashData,
        setProfileData, ProfileData, getProfileData,

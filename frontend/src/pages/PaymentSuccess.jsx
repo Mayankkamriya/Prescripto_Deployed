@@ -1,40 +1,33 @@
 import React from "react";
-import { FaCheckCircle } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { FaCheckCircle, FaTimesCircle, FaClock } from "react-icons/fa";
+import { useNavigate, useLocation } from "react-router-dom";
 import "./PaymentSuccess.css";
-import { useEffect, useContext,useState } from "react";
-import { AppContext } from '../context/AppContext'
+
+// the backend redirects here after the payment gateway: /PaymentSuccess?status=success|failed|pending
+const content = {
+  success: { Icon: FaCheckCircle, color: "#4caf50", title: "Payment Successful!" },
+  pending: { Icon: FaClock, color: "#f59e0b", title: "Payment Pending" },
+  failed: { Icon: FaTimesCircle, color: "#ef4444", title: "Payment Failed" },
+};
 
 const PaymentStatus = () => {
   const navigate = useNavigate();
-  const { token, getUserAppointments  } = useContext(AppContext)
-const [paymentDetails, setPaymentDetails] = useState(null); 
+  const location = useLocation();
 
-  useEffect(()=>{
-    const searchParams = new URLSearchParams(location.search);
-    const details = searchParams.get('paymentDetails');
-  //  console.log('details....',details)
-    if (details) {
-      setPaymentDetails(JSON.parse(decodeURIComponent(details))); // Parse and storing payment details
-    
-    }
-    if (token) {
-      getUserAppointments()
-    }
-  },[token, location.search])
-
-
+  const status = new URLSearchParams(location.search).get("status");
+  const { Icon, color, title } = content[status] || content.failed;
 
   return (
     <div className="payment-status-container">
       <div className="order-success">
-        <FaCheckCircle className="success-icon" />
-        <h1 className="order-success-text">Order Placed Successfully!</h1>
+        <Icon className="success-icon" style={{ color }} />
+        <h1 className="order-success-text">{title}</h1>
+        {status === "pending" && <p>We have not received the final status yet. Check My Appointments in a few minutes.</p>}
+        {status !== "success" && status !== "pending" && <p>No money was deducted from a failed payment. You can try again from My Appointments.</p>}
       </div>
       <div className="button-group">
-      
-        <button className="view-order-button" onClick={() => navigate(`/my-appointment?paymentDetails=${encodeURIComponent(JSON.stringify(paymentDetails))}`)}>
-          View Appointment
+        <button className="view-order-button" onClick={() => navigate("/my-appointment")}>
+          View Appointments
         </button>
         <button className="continue-shopping-button" onClick={() => navigate("/")}>
           Go to Home Page

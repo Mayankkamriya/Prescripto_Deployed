@@ -108,7 +108,8 @@ const bookAppointment = async () =>{
         toast.warning('Select Slot Time')
       } else{
       console.log('data.success is false')
-      toast.error(data.message)}
+      toast.error(data.message)
+      getDoctorsData()}
     }
 
   } catch (error) {

@@ -2,24 +2,19 @@ import React, { useContext, useEffect } from 'react'
 import { DoctorContext } from '../../context/DoctorContext'
 import { AppContext } from '../../context/AppContext'
 import { assets } from '../../assets/assets'
+import Pagination from '../../../components/Pagination.jsx'
 
 const DoctorsAppointment = () => {
 
-  const {dToken, appointments, getAppointments, CancelAppointment, CompleteAppointment} = useContext(DoctorContext)
+  const {dToken, appointments, appointmentPage, appointmentsLoading, getAppointments, CancelAppointment, CompleteAppointment} = useContext(DoctorContext)
   const {calculateAge, slotDateFormat, currency}= useContext(AppContext)
 
   useEffect(()=>{
     if (dToken) {
-      getAppointments()
+      getAppointments(1)
     }
   },[dToken])
 
-  if (!appointments ) {
-    return <p> Appointments not receiving</p>;
-  }
-  if (!appointments.length) {
-      return <p>No appointments available</p>;
-    }
 return (
   <div className='w-full max-w-6xl m-5'>
   <p className='mb-3 text-lg font-medium' > All Apponitment</p>
@@ -35,9 +30,9 @@ return (
     <p>Action</p>
   </div>
   { 
-  appointments.reverse().map((item,index)=>(
-    <div className='flex flex-wrap justify-between max-sm:gap-5 max-sm:text-base sm:grid grid-cols-[0.5fr_2fr_1fr_1fr_3fr_1fr_1fr] gap-1 items-center text-gray-500 py-3 px-6 border-b hover:bg-gray-50' key={index}>
-      <p className='max-sm:hidden'>{index+1}</p>
+  appointments.map((item,index)=>(
+    <div key={item._id} className='flex flex-wrap justify-between max-sm:gap-5 max-sm:text-base sm:grid grid-cols-[0.5fr_2fr_1fr_1fr_3fr_1fr_1fr] gap-1 items-center text-gray-500 py-3 px-6 border-b hover:bg-gray-50'>
+      <p className='max-sm:hidden'>{(appointmentPage.page - 1) * 10 + index + 1}</p>
       <div className='flex items-center gap-2'>
         <img className='w-8 rounded-full' src={item.userData.image} alt="" /><p>{item.userData.name}</p>
       </div>
@@ -64,7 +59,10 @@ return (
     ))
   }
 
+  {!appointmentsLoading && appointments.length === 0 && <p className='text-center text-gray-400 py-10'>No appointments available</p>}
 </div>
+
+<Pagination page={appointmentPage.page} pages={appointmentPage.pages} onPageChange={(p)=> getAppointments(p)} />
  </div> )
 }
 

@@ -2,33 +2,20 @@ import React, { useEffect,useContext, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AppContext } from '../context/AppContext'
 import Loader from '../components/Loader.jsx'
+import Pagination from '../components/Pagination.jsx'
 
 const Doctor = () => {
   const {speciality} = useParams()
   const [filterDoc, setFilterDoc ]= useState([])
-  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 12
   const navigate = useNavigate()
   const {doctors} = useContext(AppContext)
 
   const applyFilter =()=>{
-  if (doctors.length>0){
-    if(speciality){
-      setFilterDoc(doctors.filter(doc => doc.speciality === speciality))
-    }
-    else{
-      setFilterDoc(doctors)
-    }
+    setPage(1)
+    setFilterDoc(speciality ? doctors.filter(doc => doc.speciality === speciality) : doctors)
   }
-}
-
-
-  if(doctors.length>0){
-  
-    setTimeout(() => {
-        setLoading(false);
-    }, 1);
-  }
-
 
   useEffect(()=>{
     applyFilter()
@@ -49,17 +36,18 @@ const Doctor = () => {
       </div>
     
 {
-  loading ? ( // Show loader while loading
+  doctors.length === 0 ? ( // Show loader while loading
     <div className="flex justify-center items-center h-96 w-full ">
       <Loader />
     </div>
   ) : (
+    <div className="w-full">
     <div className="w-full grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 gap-y-6">
-      {filterDoc.map((item, index) => (
+      {filterDoc.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
         <div
           onClick={() => navigate(`/my-appointment/${item._id}`)}
           className="border border-blue-200 rounded-xl overflow-hidden cursor-pointer hover:translate-y-[-10px] transition-all duration-500"
-          key={index}
+          key={item._id}
         >
           <img className="bg-blue-50" src={item.image} alt="" />
           <div className="p-4">
@@ -80,6 +68,9 @@ const Doctor = () => {
           </div>
         </div>
       ))}
+    </div>
+    {filterDoc.length === 0 && <p className="text-gray-500 py-10 text-center">No doctors found.</p>}
+    <Pagination page={page} pages={Math.ceil(filterDoc.length / PAGE_SIZE)} onPageChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
     </div>
   )
 }

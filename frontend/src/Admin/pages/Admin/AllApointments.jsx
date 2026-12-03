@@ -2,14 +2,15 @@ import React, { useContext, useEffect } from 'react'
 import { AdminContext } from '../../context/AdminContext'
 import { AppContext } from '../../context/AppContext'
 import { assets } from '../../assets/assets'
+import Pagination from '../../../components/Pagination.jsx'
 
 const AllApointments = () => {
-  const {atoken, appointments, getAllAppointments, cancelAppointment, CompleteAppointment} = useContext(AdminContext)
+  const {atoken, appointments, appointmentPage, getAllAppointments, cancelAppointment, CompleteAppointment} = useContext(AdminContext)
   const {calculateAge, slotDateFormat, currency} = useContext(AppContext)
 
   useEffect(()=>{
     if (atoken) {
-      getAllAppointments()
+      getAllAppointments(1)
     }
   },[atoken])
 
@@ -28,9 +29,9 @@ return (
         <p>Actions</p>
       </div>
 
-      {appointments.slice().reverse().map((item,index)=>(
-        <div className='grid grid-wrap justify-between max-sm:gap-2 sm-grid sm:grid-cols-[0.5fr_3fr_1fr_3fr_3fr_1fr_1fr] items-center text-gray-500 py-3 px-6 border-b hover:bg-gray-50' key={index}>
-          <p className='max-sm:hidden'> {index+1} </p>
+      {appointments.map((item,index)=>(
+        <div key={item._id} className='grid grid-wrap justify-between max-sm:gap-2 sm-grid sm:grid-cols-[0.5fr_3fr_1fr_3fr_3fr_1fr_1fr] items-center text-gray-500 py-3 px-6 border-b hover:bg-gray-50'>
+          <p className='max-sm:hidden'> {(appointmentPage.page - 1) * 10 + index + 1} </p>
           <div className='flex items-center gap-2'> 
             <img className='w-8 rounded-full' src={item.userData.image} alt="" /> 
             <p>{item.userData.name}</p>
@@ -73,9 +74,10 @@ return (
 
 ))}
 
-
+      {appointments.length === 0 && <p className='text-center text-gray-400 py-10'>No appointments found</p>}
     </div>
 
+    <Pagination page={appointmentPage.page} pages={appointmentPage.pages} onPageChange={(p)=> getAllAppointments(p)} />
 </div>
   )
 }

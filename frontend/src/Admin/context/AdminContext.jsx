@@ -8,6 +8,7 @@ export const AdminContextProvider =({children}) =>{
 const [atoken,setAtoken] = useState(localStorage.getItem('aToken')? localStorage.getItem('aToken') :'')
 const [doctors, setDoctors] = useState([])
 const [appointments, setAppointments] = useState([])
+const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
 const [dashData, setdashData] = useState(false)
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL
@@ -21,7 +22,6 @@ const backendUrl = import.meta.env.VITE_BACKEND_URL
         
         if (data.success) {
             setDoctors(data.doctors)
-            console.log('doctors data',data.doctors)
         } else {
             toast.error(data.message)
         }    
@@ -45,17 +45,15 @@ const changedAvailability = async (docId)=>{
     }
 }
 
-const getAllAppointments = async () =>{
+const getAllAppointments = async (page = 1, limit = 10) =>{
     try {
-        const {data} = await axios.get(backendUrl +'/api/admin/appointments', {headers:{atoken}})
+        const {data} = await axios.get(backendUrl +'/api/admin/appointments', {params:{page, limit}, headers:{atoken}})
 
         if (data.success) {
-            console.log('data success in admin appointment',data.appointments)
             setAppointments(data.appointments)
-
+            setAppointmentPage({ page: data.page, pages: data.pages, total: data.total })
         } else {
             toast.error(data.message)
-            console.log('not receiving  admin appointment')
         }
 
     } catch (error) {
@@ -68,9 +66,9 @@ const cancelAppointment = async (appointmentId)=>{
         const {data} = await axios.post(backendUrl + '/api/admin/cancel-appointment', {appointmentId},{headers:{atoken}} )
         if (data.success) {
             toast.success(data.message)
-            getAllAppointments()
+            getAllAppointments(appointmentPage.page)
         } else {
-            toast.error(error.message)
+            toast.error(data.message)
         }
     } catch (error) {
         toast.error(error.message)   
@@ -83,7 +81,9 @@ const CompleteAppointment = async (appointmentId) =>{
 
         if (data.success) {
             toast.success(data.message)
-            getAllAppointments()
+            getAllAppointments(appointmentPage.page)
+        } else {
+            toast.error(data.message)
         }
     } catch (error) {
         console.log(error)
@@ -97,9 +97,8 @@ const getDashData =async ()=>{
         
         if (data.success) {
             setdashData(data.dashData)
-            // console.log(data.dashData)
         } else {
-            toast.error(error.message)
+            toast.error(data.message)
         }
 
     } catch (error) {
@@ -109,7 +108,7 @@ const getDashData =async ()=>{
 
     const value={ 
         atoken,setAtoken,backendUrl,getAllDoctors,
-        doctors, changedAvailability, appointments, 
+        doctors, changedAvailability, appointments, appointmentPage, 
         setAppointments, getAllAppointments, cancelAppointment,
         dashData, getDashData, CompleteAppointment
     }
