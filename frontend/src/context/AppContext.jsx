@@ -13,6 +13,7 @@ const AppContextProvider =(props) =>{
     const [userData, setUserData] = useState(false)
     const [appointments, setAppointments] = useState([])
     const [appointmentsLoading, setAppointmentsLoading] = useState(true)
+    const [appointmentsError, setAppointmentsError] = useState('')
     const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
     const appointmentFilters = useRef({ search: '', status: '' })
 
@@ -58,19 +59,20 @@ const getUserAppointments = async (page = 1, filters, limit = 5) =>{
       if (data.success) {
         setAppointments(JSON.parse(atob(data.data)));
         setAppointmentPage({ page: data.page, pages: data.pages, total: data.total })
+        setAppointmentsError('')
       } else {
-        toast.error(data.message)
+        setAppointmentsError(data.message || 'Could not load your appointments')
       }
     } catch (error) {
       console.log(error)
-      toast.error(error.message)
+      setAppointmentsError(error.response?.data?.message || error.message)
     } finally {
       setAppointmentsLoading(false)
     }
   }
 
+  // Both return { success, message } so the screen can show the problem next to the button (no toast for errors).
   const cancelAppointment = async (appointmentId) =>{
-
     try {
       const {data} = await axios.post(backendUrl + '/api/user/cancel-appointment', {appointmentId}, {headers:{token}})
 
@@ -78,14 +80,27 @@ const getUserAppointments = async (page = 1, filters, limit = 5) =>{
         toast.success(data.message)
         getUserAppointments(appointmentPage.page)
         getDoctorsData()
-
-      } else {
-        toast.error(data.message)
       }
-
+      return data
     } catch (error) {
       console.log(error)
-      toast.error(error.message)
+      return { success: false, message: error.response?.data?.message || error.message }
+    }
+  }
+
+  const rescheduleAppointment = async (appointmentId, slotDate, slotTime) =>{
+    try {
+      const {data} = await axios.post(backendUrl + '/api/user/reschedule-appointment', {appointmentId, slotDate, slotTime}, {headers:{token}})
+
+      if (data.success) {
+        toast.success(data.message)
+        getUserAppointments(appointmentPage.page)
+      }
+      getDoctorsData() // slots changed (or somebody took the one we wanted)
+      return data
+    } catch (error) {
+      console.log(error)
+      return { success: false, message: error.response?.data?.message || error.message }
     }
   }
 
@@ -94,8 +109,8 @@ const value={ doctors, currencySymbol,
     backendUrl, token ,setToken,
     userData, setUserData, loadUserProfileData,
     getDoctorsData, getUserAppointments, appointments,
-    setAppointments, cancelAppointment,
-    appointmentsLoading, appointmentPage }
+    setAppointments, cancelAppointment, rescheduleAppointment,
+    appointmentsLoading, appointmentsError, appointmentPage }
 
 useEffect(()=>{
     getDoctorsData()

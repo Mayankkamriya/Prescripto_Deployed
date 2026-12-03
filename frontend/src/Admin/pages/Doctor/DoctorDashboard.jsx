@@ -1,84 +1,55 @@
 import React, { useContext, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { DoctorContext } from '../../context/DoctorContext'
 import { assets } from '../../assets/assets'
 import { AppContext } from '../../context/AppContext'
+import { Card, Skeleton } from '../../../components/ui.jsx'
+import AppointmentList from '../../components/AppointmentList.jsx'
 
 const DoctorDashboard = () => {
-const {dToken, dashData, setDashData,getDashData, CompleteAppointment, CancelAppointment}= useContext(DoctorContext)
-const {currency, slotDateFormat} = useContext(AppContext)
+  const {dToken, dashData, getDashData, CompleteAppointment, CancelAppointment}= useContext(DoctorContext)
+  const {currency} = useContext(AppContext)
 
-useEffect(()=>{
-  if (dToken) {
-    getDashData()
+  useEffect(()=>{
+    if (dToken) getDashData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[dToken])
+
+  // keep the numbers in step with the list after an action
+  const withRefresh = (action) => async (id) => {
+    const result = await action(id)
+    if (result?.success) getDashData()
+    return result
   }
-},[dToken])
 
-return dashData &&(
-<div className='m-5'>
-  
-  <div className='flex flex-wrap gap-3'> 
-    <div className='flex items-center gap-2 bg-white p-4 min-w-5 rounded border-2 border-gray-100 cursor-pointer hover:scale-105 transition-all'>
-      <img className='w-14' src={assets.earning_icon} alt="" />
-      <div>
-        <p className='text-xl fron-semibold text-gray-600'>{currency}{dashData.earnings }</p>
-        <p className='text-gray-400'>Earnings</p>
+  const stats = dashData && [
+    [assets.earning_icon, `${currency}${dashData.earnings}`, 'Earnings'],
+    [assets.appointment_icon, dashData.appointments, 'Appointments'],
+    [assets.patients_icon, dashData.patients, 'Patients'],
+  ]
+
+  return (
+    <div className='p-4 sm:p-5 max-w-6xl'>
+      <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
+        {stats ? stats.map(([icon, value, label]) => (
+          <Card key={label} className='flex items-center gap-3 p-4'>
+            <img className='w-12' src={icon} alt='' />
+            <div><p className='text-xl font-semibold text-gray-700'>{value}</p><p className='text-gray-500'>{label}</p></div>
+          </Card>
+        )) : [0, 1, 2].map((i) => <Skeleton key={i} className='h-20' />)}
       </div>
-    </div>
 
-    <div className='flex items-center gap-2 bg-white p-4 min-w-5 rounded border-2 border-gray-100 cursor-pointer hover:scale-105 transition-all'>
-      <img className='w-14' src={assets.appointment_icon} alt="" />
-      <div>
-        <p className='text-xl fron-semibold text-gray-600'>{dashData.appointments}</p>
-        <p className='text-gray-400'>Appointmenst</p>
+      <div className='flex items-center justify-between mt-8 mb-3'>
+        <h2 className='font-semibold'>Latest bookings</h2>
+        <Link to='/doctor-appointments' className='text-sm text-primary underline'>See all</Link>
       </div>
+      <AppointmentList
+        appointments={Array.isArray(dashData?.latestAppoitnments) ? dashData.latestAppoitnments : []}
+        loading={!dashData}
+        onCancel={withRefresh(CancelAppointment)}
+        onComplete={withRefresh(CompleteAppointment)}
+      />
     </div>
-    
-    <div className='flex items-center gap-2 bg-white p-4 min-w-5 rounded border-2 border-gray-100 cursor-pointer hover:scale-105 transition-all'>
-      <img className='w-14' src={assets.patients_icon} alt="" />
-      <div>
-        <p className='text-xl fron-semibold text-gray-600'>{dashData.patients}</p>
-        <p className='text-gray-400'>Patients</p>
-      </div>
-    </div>
-
-  </div>
-
-  <div className='bg-white'>
-    <div className='flex items-center gap-2.5 px-4 py-4 mt-10 rounded-t border'>
-      <img src={assets.list_icon} alt="" />
-      <p className='font-semibold'>Latest Booking</p>
-    </div>
-
-    <div className='pt-4 border border-t-0'>
-   
-     
-     
-       {
-        Array.isArray(dashData.latestAppoitnments) &&
-        dashData.latestAppoitnments.map((item,index)=>(
-          <div className='flex items-center px-6 py-3 gap-3' key={index}>
-            <img className='rounded-full w-10' src={item.userData?.image} alt="" />
-            <div className='flex-1 text-sm'>
-              <p className='text-gray-800 font-medium'>{item.userData?.name || 'Unknown patient'}</p>
-              <p className='text-gray-600'>{slotDateFormat(item.slotDate)} {item.slotTime}</p>
-            </div>
-            {
-        item.cancelled 
-        ? <p className='text-red-400 text-xs font-medium'>Cancelled</p>
-        : item.isCompleted
-          ? <p className='text-green-700 text-xs font-medium' >Completed</p>
-          : <div className='flex'>
-              <img onClick={()=> CancelAppointment(item._id)} className='w-10 cursor-pointer' src={assets.cancel_icon} alt="" />
-              <img onClick={()=> CompleteAppointment(item._id)} className='w-10 cursor-pointer' src={assets.tick_icon} alt="" />
-            </div>
-      }
-          </div>
-            
-        )) 
-      } 
-    </div>
-  </div>
-</div>
   )
 }
 

@@ -1,83 +1,49 @@
-import React, { useEffect } from 'react'
-import { useContext } from 'react'
+import React, { useContext, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { AdminContext } from '../../context/AdminContext'
 import { assets } from '../../assets/assets'
-import { AppContext } from '../../context/AppContext'
+import { Card, Skeleton } from '../../../components/ui.jsx'
+import AppointmentList from '../../components/AppointmentList.jsx'
 
 const Dashboard = () => {
-
   const {atoken, getDashData, cancelAppointment, dashData, CompleteAppointment} = useContext(AdminContext)
-  const {slotDateFormat} = useContext(AppContext)
 
-useEffect(()=>{
-  if (atoken) {
-    getDashData()
-  }
-},[atoken])
+  useEffect(()=>{
+    if (atoken) getDashData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[atoken])
 
-  return dashData && (
-    <div className='m-5'>
-      <div className='flex flex-wrap gap-3'> 
-      <div className='flex items-center gap-2 bg-white p-4 min-w-5 rounded border-2 border-gray-100 cursor-pointer hover:scale-105 transition-all'>
-        <img className='w-14' src={assets.doctor_icon} alt="" />
-        <div>
-          <p className='text-xl fron-semibold text-gray-600'>{dashData.doctors}</p>
-          <p className='text-gray-400'>Doctors</p>
+  const stats = dashData && [
+    [assets.doctor_icon, dashData.doctors, 'Doctors'],
+    [assets.appointment_icon, dashData.appointments, 'Appointments'],
+    [assets.patients_icon, dashData.patients, 'Patients'],
+  ]
+
+  return (
+    <div className='p-4 sm:p-5 max-w-6xl'>
+      <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
+        {stats ? stats.map(([icon, value, label]) => (
+          <Card key={label} className='flex items-center gap-3 p-4'>
+            <img className='w-12' src={icon} alt='' />
+            <div><p className='text-xl font-semibold text-gray-700'>{value}</p><p className='text-gray-500'>{label}</p></div>
+          </Card>
+        )) : [0, 1, 2].map((i) => <Skeleton key={i} className='h-20' />)}
+      </div>
+
+      <div className='flex items-center justify-between mt-8 mb-3'>
+        <h2 className='font-semibold'>Latest bookings</h2>
+        <div className='flex gap-4 text-sm'>
+          <Link to='/analytics' className='text-primary underline'>Payments and analytics</Link>
+          <Link to='/all-appointments' className='text-primary underline'>See all</Link>
         </div>
       </div>
-
-      <div className='flex items-center gap-2 bg-white p-4 min-w-5 rounded border-2 border-gray-100 cursor-pointer hover:scale-105 transition-all'>
-        <img className='w-14' src={assets.appointment_icon} alt="" />
-        <div>
-          <p className='text-xl fron-semibold text-gray-600'>{dashData.appointments}</p>
-          <p className='text-gray-400'>Appointmenst</p>
-        </div>
-      </div>
-      
-      <div className='flex items-center gap-2 bg-white p-4 min-w-5 rounded border-2 border-gray-100 cursor-pointer hover:scale-105 transition-all'>
-        <img className='w-14' src={assets.patients_icon} alt="" />
-        <div>
-          <p className='text-xl fron-semibold text-gray-600'>{dashData.patients}</p>
-          <p className='text-gray-400'>Patients</p>
-        </div>
-      </div>
-
-    </div>
-    <div className='bg-white'>
-      <div className='flex items-center gap-2.5 px-4 py-4 mt-10 rounded-t border'>
-        <img src={assets.list_icon} alt="" />
-        <p className='font-semibold'>Latest Booking</p>
-      </div>
-
-      <div className='pt-4 border border-t-0'>
-    
-        {
-          dashData.latestAppointments?.map((item,index)=>(
-            <div className='flex items-center px-6 py-3 gap-3' key={index}>
-              <img className='rounded-full w-10' src={item.docData?.image} alt="" />
-              <div className='flex-1 text-sm'>
-                <p className='text-gray-800 font-medium'>{item.docData?.name || 'Unknown doctor'}</p>
-                <p className='text-gray-600'>{slotDateFormat(item.slotDate)} {item.slotTime}</p>
-              </div>
-              { 
-        item.cancelled 
-        ? <p className='text-red-400 text-xs font-medium '>Cancelled</p>
-        : item.isCompleted
-          ? <p className='text-green-700 text-xs font-medium' >Completed</p>
-          : <div className='flex '>
-              <img onClick={()=> cancelAppointment(item._id)} className='w-10 cursor-pointer' src={assets.cancel_icon} alt="" />
-              <img onClick={()=> CompleteAppointment(item._id)} className='w-10 cursor-pointer' src={assets.tick_icon} alt="" />
-            </div>
-         
-             }
-            </div>
-            
-          ))
-        }
-      </div>
-
-    </div>
-
+      <AppointmentList
+        appointments={dashData?.latestAppointments || []}
+        loading={!dashData}
+        showDoctor
+        onCancel={cancelAppointment}
+        onComplete={CompleteAppointment}
+      />
     </div>
   )
 }

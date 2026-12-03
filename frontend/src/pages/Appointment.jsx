@@ -1,107 +1,61 @@
-import React, { useEffect, useContext, useState } from 'react'
+import React, { useEffect, useContext, useMemo, useState } from 'react'
 import {useNavigate, useParams} from  'react-router-dom'
 import {AppContext} from '../context/AppContext'
 import { assets } from '../assets/assets'
 import RelatedDoctors from '../components/RelatedDoctors'
+import { Button, InlineAlert, PaymentTrust, Skeleton } from '../components/ui.jsx'
 import { optimizeImage } from '../utils/image.js'
+import { buildSlots } from '../utils/slots.js'
 import { toast } from 'react-toastify'
 import axios  from 'axios'
+
+const daysOfWeek = ['SUN','MON','TUE','WED','THU','FRI','SAT']
 
 const Appointment = () => {
   const {docId} = useParams()
   const {doctors,currencySymbol, backendUrl, token, getDoctorsData, getUserAppointments} = useContext(AppContext)
-  const daysOfWeek = ['SUN','MON','TUE','WED','THU','FRI','SAT']
+  const navigate = useNavigate()
 
-const navigate = useNavigate()
+  const docInfo = useMemo(() => doctors.find(doc => doc._id === docId), [doctors, docId])
+  const docSlots = useMemo(() => (docInfo ? buildSlots(docInfo.slots_booked || {}) : []), [docInfo])
 
-  const [docInfo, setDocInfo] = useState(null)
-  const [docSlots, setdocSlots] = useState([])
   const [slotIndex, setslotIndex] = useState(0)
   const [slotTime, setslotTime] = useState('')
+  const [booking, setBooking] = useState(false)
+  const [bookError, setBookError] = useState('')
 
-  const fetchDocInfo = async ()=>{
-    const docInfo = doctors.find(doc => doc._id === docId)
-    setDocInfo(docInfo)
+  // another person took the slot we had picked: drop the selection so it cannot be sent by mistake
+  useEffect(() => {
+    if (slotTime && !docSlots[slotIndex]?.some((s) => s.time === slotTime)) setslotTime('')
+  }, [docSlots, slotIndex, slotTime])
+
+  const chooseDay = (index) => {
+    setslotIndex(index)
+    setslotTime('') // a time belongs to one day, never carry it over
+    setBookError('')
   }
 
-  const getAvailableSlots = async()=>{
-    setdocSlots([])
+  const bookAppointment = async () => {
+    setBookError('')
+    if (!token) {
+      toast.warn('Login to book appointment')
+      return navigate('/login')
+    }
+    const picked = docSlots[slotIndex]?.find((s) => s.time === slotTime)
+    if (!picked) return setBookError('Please choose a day and a time first.')
 
-    if (!docInfo) return;
+    setBooking(true)
+    try {
+      const { data } = await axios.post(backendUrl + '/api/user/book-appointment', {docId, slotDate: picked.slotDate, slotTime}, {headers:{token}})
 
-    // getting current date
-  let today= new Date()
+      if (!data.success) {
+        setBookError(data.message === 'Slot not available' ? 'Sorry, someone just booked that time. Please choose another slot.' : data.message || 'Could not book this slot. Please try again.')
+        setslotTime('')
+        getDoctorsData()
+        setBooking(false)
+        return
+      }
 
-  for(let  i=0; i<7; i++){
-    // getting date with index
-  let currentDate = new Date(today)
-  currentDate.setDate(today.getDate()+i)
-
-    // setting end time of the date with index
-  let endTime = new Date()
-  endTime.setDate(today.getDate()+i)
-  endTime.setHours(24,0,0,0)
-
-    //setting hours
-  if(today.getDate() === currentDate.getDate()){
-    // first slot today: the next half hour, but never before 10:00
-    currentDate = new Date(today)
-    currentDate.setSeconds(0, 0)
-    currentDate.setMinutes(today.getMinutes() < 30 ? 30 : 60)
-    if (currentDate.getHours() < 10) currentDate.setHours(10, 0, 0, 0)
-  } else{
-    currentDate.setHours(10)
-    currentDate.setMinutes(0)
-  }
-
-  let timeSlots= []
-
-  while(currentDate<endTime){
-  let formattedTime = currentDate.toLocaleTimeString([],{hour: '2-digit',minute:'2-digit'})
-
-    let day = currentDate.getDate()
-    let month = currentDate.getMonth()+1 // month index start from 0, for match month we do +1
-    let year = currentDate.getFullYear()
-
-    const slotDate = day +"_"+ month + "_" + year 
-    const slotTime = formattedTime
-
-    const isSlotAvailable = docInfo.slots_booked &&  docInfo.slots_booked[slotDate] && docInfo.slots_booked[slotDate].includes(slotTime) ? false : true
-
-if (isSlotAvailable) {
-  // add slot to array
-  timeSlots.push({
-    datetime: new Date(currentDate),
-    time : formattedTime
-  })
-}
-
-  // Increment current time by 30 minutes
-  currentDate.setMinutes(currentDate.getMinutes() +30)
-  }
-  setdocSlots(prev=>([...prev , timeSlots]))
-   }
-  }
-
-const bookAppointment = async () =>{
-  if (!token) {
-    toast.warn('Login to book appointment')
-    return navigate('/login')
-  }
-
-  try {
-    window.scrollTo({top: 0, behavior: 'smooth', })
-    const date = docSlots[slotIndex][0].datetime
-    
-    let day = date.getDate()
-    let month = date.getMonth()+1
-    let year = date.getFullYear()
-
-    const slotDate = day +"_" + month +"_" +year
-
-    const { data } = await axios.post(backendUrl + '/api/user/book-appointment', {docId, slotDate, slotTime}, {headers:{token}} )
-
-    if (slotTime && data.success) {
       getDoctorsData()
       toast.success('Slot reserved for 15 minutes, please complete the payment')
 
@@ -112,39 +66,31 @@ const bookAppointment = async () =>{
           window.location.href = pay.data.url
           return
         }
-        toast.error(pay.data.message || 'Could not open the payment, you can pay from My Appointments')
-      } catch (payError) {
-        toast.error(payError.message)
+        toast.error(pay.data.message || 'Could not open the payment. Your slot is held, you can pay from My Appointments.')
+      } catch {
+        toast.error('Could not open the payment. Your slot is held, you can pay from My Appointments.')
       }
       navigate('/my-appointment')
       getUserAppointments(1)
-
-    } else {
-      if (!slotTime) {
-        toast.warning('Select Slot Time')
-      } else{
-      console.log('data.success is false')
-      toast.error(data.message)
-      getDoctorsData()}
+    } catch (error) {
+      console.log(error)
+      setBookError(error.response?.data?.message || 'We could not reach the server. Check your connection and try again.')
+      setBooking(false)
     }
-
-  } catch (error) {
-    console.log(error)
-    toast.error(error.message)
   }
 
-}
+  if (!docInfo) {
+    return (
+      <div className='flex flex-col sm:flex-row gap-4' aria-busy='true'>
+        <Skeleton className='w-full sm:w-72 h-72' />
+        <div className='flex-1 space-y-3'><Skeleton className='h-8 w-1/2' /><Skeleton className='h-4 w-1/3' /><Skeleton className='h-24 w-full' /></div>
+      </div>
+    )
+  }
 
+  const noSlotsAtAll = docSlots.every((day) => day.length === 0)
 
-  useEffect(()=>{
-    fetchDocInfo()
-  },[doctors,docId])
-
-  useEffect(()=>{
-    getAvailableSlots()
-  },[docInfo])
-
-  return docInfo && (
+  return (
 <div>
       {/*----------------- Doctor Details-------------------*/}
   <div className='flex flex-col sm:flex-row gap-4'>
@@ -166,7 +112,7 @@ const bookAppointment = async () =>{
 
       {/*----------------- Doctor About-------------------*/}
     <div>
-      <p className='flex items-center gap-1 text-sm font-medium text-gray-900 mt-3'> 
+      <p className='flex items-center gap-1 text-sm font-medium text-gray-900 mt-3'>
         About <img src={assets.info_icon} alt="" />
       </p>
       <p className='text-sm text-gray-500 max-w-[700px] mt-1'>{docInfo.about}</p>
@@ -180,27 +126,37 @@ const bookAppointment = async () =>{
     {/*----------------- Book slots ---------------*/}
   <div className='sm:ml-72 sm:pl-4 mt-4 font-medium text-gray-700'>
     <p>Booking slots</p>
-    <div className='flex gap-3 items-center w-full overflow-x-scroll mt-4'>
-  { // if their is docSlots length exist then only we show
-    docSlots.length>0 && docSlots.map((item,index) =>(
-      <div onClick={()=> setslotIndex(index)} className={`text-center py-6 min-w-16 rounded-full cursor-pointer 
+
+    {!docInfo.available && <InlineAlert tone='warning' className='mt-3 max-w-xl'>This doctor is not taking new bookings right now.</InlineAlert>}
+    {docInfo.available && noSlotsAtAll && <InlineAlert tone='info' className='mt-3 max-w-xl'>There are no free slots in the next 7 days. Please check again later or choose another doctor.</InlineAlert>}
+
+    <div className='flex gap-3 items-center w-full overflow-x-auto mt-4 pb-1' role='tablist' aria-label='Choose a day'>
+  {
+    docSlots.map((item,index) =>(
+      <button type='button' role='tab' aria-selected={slotIndex === index} disabled={!item.length} onClick={()=> chooseDay(index)} className={`text-center py-6 min-w-16 rounded-full shrink-0 transition disabled:opacity-40 disabled:cursor-not-allowed
           ${slotIndex === index ? `bg-primary text-white` :`border border-gray-200`} `} key={index}>
-        <p> {item[0] && daysOfWeek[item[0].datetime.getDay()] }</p>  {/* if 0th item available then we display daysOfWeek */} 
-        <p> {item[0] && item[0].datetime.getDate() } </p>
-      </div>
+        <span className='block'>{item[0] ? daysOfWeek[item[0].datetime.getDay()] : '-'}</span>
+        <span className='block'>{item[0] ? item[0].datetime.getDate() : '-'}</span>
+      </button>
     ))
-  } 
-  </div>
-  
-  <div className='flex items-center gap-3 w-full overflow-x-scroll mt-4'>
-    { docSlots.length && docSlots[slotIndex].map((item,index)=>(
-    <p onClick={()=> setslotTime(item.time)} className={` text-sm font-light flex-shrink-0 px-5 py-2 rounded-full cursor-pointer
-      ${item.time === slotTime ? 'bg-primary text-white' : 'text-gray-400 border border-gray-300'} `} key={index}> {item.time.toLowerCase()} </p>
-
-    )) }
+  }
   </div>
 
-  <button onClick={bookAppointment} className='bg-primary text-white text-sm font-light px-14 py-3 rounded-full my-6'>Book an appointment</button>
+  <div className='flex items-center gap-3 w-full overflow-x-auto mt-4 pb-1' role='radiogroup' aria-label='Choose a time'>
+    { docSlots[slotIndex]?.length ? docSlots[slotIndex].map((item)=>(
+    <button type='button' role='radio' aria-checked={item.time === slotTime} onClick={()=> { setslotTime(item.time); setBookError('') }} className={`text-sm font-light flex-shrink-0 px-5 py-2 rounded-full transition
+      ${item.time === slotTime ? 'bg-primary text-white' : 'text-gray-600 border border-gray-300 hover:border-primary'} `} key={item.time}> {item.time.toLowerCase()} </button>
+    )) : <p className='text-sm font-normal text-gray-500'>No free slots on this day. Try another day.</p> }
+  </div>
+
+  <div className='max-w-xl mt-5 space-y-3'>
+    <InlineAlert>{bookError}</InlineAlert>
+    <Button size='lg' loading={booking} disabled={!docInfo.available} onClick={bookAppointment} className='w-full sm:w-auto sm:px-14 font-light'>
+      {booking ? 'Reserving your slot...' : slotTime ? `Book and pay ${currencySymbol}${docInfo.fees}` : 'Book an appointment'}
+    </Button>
+    <PaymentTrust />
+  </div>
+  <div className='h-6' />
 </div>
 
   { /* Listing Related Doctors */ }

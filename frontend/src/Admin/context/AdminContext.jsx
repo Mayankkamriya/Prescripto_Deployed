@@ -9,6 +9,8 @@ const [atoken,setAtoken] = useState(localStorage.getItem('aToken')? localStorage
 const [doctors, setDoctors] = useState([])
 const [appointments, setAppointments] = useState([])
 const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
+const [appointmentsLoading, setAppointmentsLoading] = useState(true)
+const [appointmentsError, setAppointmentsError] = useState('')
 const appointmentFilters = useRef({ search: '', status: '' })
 const [dashData, setdashData] = useState(false)
 
@@ -49,18 +51,22 @@ const changedAvailability = async (docId)=>{
 // passing `filters` ({search, status}) changes the filter; without it the last filter is kept
 const getAllAppointments = async (page = 1, filters, limit = 10) =>{
     if (filters) appointmentFilters.current = filters
+    setAppointmentsLoading(true)
     try {
         const {data} = await axios.get(backendUrl +'/api/admin/appointments', {params:{page, limit, ...appointmentFilters.current}, headers:{atoken}})
 
         if (data.success) {
             setAppointments(data.appointments)
             setAppointmentPage({ page: data.page, pages: data.pages, total: data.total })
+            setAppointmentsError('')
         } else {
-            toast.error(data.message)
+            setAppointmentsError(data.message || 'Could not load appointments')
         }
 
     } catch (error) {
-        toast.error(error.message)
+        setAppointmentsError(error.response?.data?.message || error.message)
+    } finally {
+        setAppointmentsLoading(false)
     }
 }
 
@@ -71,11 +77,10 @@ const cancelAppointment = async (appointmentId)=>{
             toast.success(data.message)
             getAllAppointments(appointmentPage.page)
             getDashData() // keep the dashboard numbers in sync
-        } else {
-            toast.error(data.message)
         }
+        return data
     } catch (error) {
-        toast.error(error.message)   
+        return { success: false, message: error.response?.data?.message || error.message }
     }
 }
 
@@ -87,12 +92,11 @@ const CompleteAppointment = async (appointmentId) =>{
             toast.success(data.message)
             getAllAppointments(appointmentPage.page)
             getDashData() // keep the dashboard numbers in sync
-        } else {
-            toast.error(data.message)
         }
+        return data
     } catch (error) {
         console.log(error)
-        toast.error(error.message)
+        return { success: false, message: error.response?.data?.message || error.message }
     }
 }
 
@@ -113,7 +117,7 @@ const getDashData =async ()=>{
 
     const value={ 
         atoken,setAtoken,backendUrl,getAllDoctors,
-        doctors, changedAvailability, appointments, appointmentPage, 
+        doctors, changedAvailability, appointments, appointmentPage, appointmentsLoading, appointmentsError,
         setAppointments, getAllAppointments, cancelAppointment,
         dashData, getDashData, CompleteAppointment
     }

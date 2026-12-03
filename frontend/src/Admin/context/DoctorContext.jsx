@@ -11,6 +11,7 @@ const DoctorContextProvider =(props) =>{
     const [appointments, setAppointments] = useState([])
     const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
     const [appointmentsLoading, setAppointmentsLoading] = useState(true)
+    const [appointmentsError, setAppointmentsError] = useState('')
     const appointmentFilters = useRef({ search: '', status: '' })
     const [dashData, setDashData] = useState(false)
     const [ProfileData, setProfileData] = useState(false)
@@ -25,12 +26,13 @@ const getAppointments = async (page = 1, filters, limit = 10) => {
         if (data.success) {
             setAppointments(data.appointments)
             setAppointmentPage({ page: data.page, pages: data.pages, total: data.total })
+            setAppointmentsError('')
         } else {
-            toast.error(data.message)
+            setAppointmentsError(data.message || 'Could not load appointments')
         }
     } catch (error) {
         console.log(error)
-        toast.error(error.message)
+        setAppointmentsError(error.response?.data?.message || error.message)
     } finally {
         setAppointmentsLoading(false)
     }
@@ -43,12 +45,11 @@ const CompleteAppointment = async (appointmentId) =>{
         if (data.success) {
             toast.success(data.message)
             getAppointments(appointmentPage.page)
-        } else {
-            toast.error(data.message)
         }
+        return data
     } catch (error) {
         console.log(error)
-        toast.error(error.message)
+        return { success: false, message: error.response?.data?.message || error.message }
     }
 }
 
@@ -59,12 +60,11 @@ const CancelAppointment = async (appointmentId) =>{
         if (data.success) {
             toast.success(data.message)
             getAppointments(appointmentPage.page)
-        } else {
-            toast.error(data.message)
         }
+        return data
     } catch (error) {
         console.log(error)
-        toast.error(error.message)
+        return { success: false, message: error.response?.data?.message || error.message }
     }
 }
 
@@ -121,7 +121,7 @@ const updateProfile = async (updateData) => {
 };
 
     const value={ dToken, backendUrl, getAppointments, 
-        appointments, appointmentPage, appointmentsLoading, setDToken, setAppointments, 
+        appointments, appointmentPage, appointmentsLoading, appointmentsError, setDToken, setAppointments, 
         CancelAppointment, CompleteAppointment,
         dashData, setDashData, getDashData,
        setProfileData, ProfileData, getProfileData,

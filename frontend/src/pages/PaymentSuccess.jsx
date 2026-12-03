@@ -4,6 +4,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { AppContext } from "../context/AppContext";
 import { optimizeImage } from "../utils/image";
+import { InlineAlert } from "../components/ui";
 import "./PaymentSuccess.css";
 
 // The backend redirects here after the gateway: /PaymentSuccess?status=success|pending|failed&appointmentId=...
@@ -52,6 +53,7 @@ const PaymentStatus = () => {
   const [loading, setLoading] = useState(!!(appointmentId && token));
   const [retrying, setRetrying] = useState(false);
   const [checks, setChecks] = useState(0);
+  const [retryError, setRetryError] = useState("");
 
   // the server's answer wins over the url, because the url can be edited by anyone
   const status = summary
@@ -81,15 +83,16 @@ const PaymentStatus = () => {
 
   const retryPayment = async () => {
     setRetrying(true);
+    setRetryError("");
     try {
       const { data } = await axios.post(`${backendUrl}/api/user/create-order`, { appointmentId }, { headers: { token } });
       if (data.success && data.url) {
         window.location.href = data.url;
         return;
       }
-      toast.error(data.message || "Could not start the payment");
+      setRetryError(data.message || "Could not start the payment. Please try again.");
     } catch (error) {
-      toast.error(error.message);
+      setRetryError(error.response?.data?.message || "We could not reach the payment service. Check your connection and try again.");
     }
     setRetrying(false);
   };
@@ -155,13 +158,20 @@ const PaymentStatus = () => {
           </div>
         )}
 
+        <InlineAlert className="mt-6">{retryError}</InlineAlert>
+
         <div className="mt-8 flex flex-col sm:flex-row gap-3">
+          {status === "success" && summary?.id && (
+            <button onClick={() => navigate(`/invoice/${summary.id}`)} className="flex-1 bg-primary text-white text-sm px-6 py-3 rounded-full hover:opacity-90 transition">
+              View invoice
+            </button>
+          )}
           {status === "failed" && appointmentId && token && !summary?.cancelled && (
             <button onClick={retryPayment} disabled={retrying} className="flex-1 bg-primary text-white text-sm px-6 py-3 rounded-full hover:opacity-90 disabled:opacity-60 transition">
               {retrying ? "Please wait..." : "Try payment again"}
             </button>
           )}
-          <button onClick={() => navigate("/my-appointment")} className={`flex-1 text-sm px-6 py-3 rounded-full transition ${status === "failed" ? "border border-primary text-primary hover:bg-indigo-50" : "bg-primary text-white hover:opacity-90"}`}>
+          <button onClick={() => navigate("/my-appointment")} className={`flex-1 text-sm px-6 py-3 rounded-full transition ${status === "failed" || status === "success" ? "border border-primary text-primary hover:bg-indigo-50" : "bg-primary text-white hover:opacity-90"}`}>
             View my appointments
           </button>
           <button onClick={() => navigate("/")} className="flex-1 border border-gray-300 text-gray-600 text-sm px-6 py-3 rounded-full hover:bg-gray-50 transition">
