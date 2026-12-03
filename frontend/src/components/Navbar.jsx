@@ -1,6 +1,6 @@
 
 // logout not naviagating to login in mobile.
-import React, { useContext, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import { assets } from '../assets/assets';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
@@ -11,6 +11,27 @@ const Navbar = () => {
   const { token, setToken, userData } = useContext(AppContext);
 
   const [showMenu, setShowMenu] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const profileRef = useRef(null);
+
+  const goTo = (path) => { setShowProfile(false); navigate(path); };
+
+  // the profile menu opens on click and closes on a click anywhere else, on Escape, or after choosing an item
+  useEffect(() => {
+    if (!showProfile) return;
+    const onPointerDown = (event) => {
+      if (profileRef.current && !profileRef.current.contains(event.target)) setShowProfile(false);
+    };
+    const onKey = (event) => { if (event.key === 'Escape') setShowProfile(false); };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showProfile]);
 
   const logout = () => {
     setToken(false);
@@ -125,36 +146,26 @@ token && userData ? (<div>
       {window.innerWidth >= 768 && (
       <div className="hidden md:flex items-center gap-4">
         {token && userData ? (
-          <div className="relative flex items-center gap-2 cursor-pointer group">
-            <img
-              className="w-8 rounded-full"
-              src={userData.image}
-              alt="Profile"
-            />
-            <img
-              className="w-2.5"
-              src={assets.dropdown_icon}
-              alt="Dropdown Icon"
-            />
+          <div ref={profileRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setShowProfile((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={showProfile}
+              aria-label="Account menu"
+              className="flex items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <img className="w-8 h-8 rounded-full object-cover" src={userData.image} alt="" />
+              <img className={`w-2.5 transition-transform ${showProfile ? 'rotate-180' : ''}`} src={assets.dropdown_icon} alt="" />
+            </button>
 
-            {/* Dropdown Menu */}
-            <div className="absolute top-full right-0 mt-2 text-base font-medium text-gray-600 min-w-48 bg-stone-100 rounded flex flex-col gap-4 p-4 opacity-0 group-hover:opacity-100 group-hover:pointer-events-auto pointer-events-none transition-opacity hidden group-hover:block z-10">
-              <p
-                onClick={() => navigate('/my-profile')}
-                className="hover:text-black cursor-pointer"
-              >
-                My Profile
-              </p>
-              <p
-                onClick={() => navigate('/my-appointment')}
-                className="hover:text-black cursor-pointer"
-              >
-                My Appointment
-              </p>
-              <p onClick={logout} className="hover:text-black cursor-pointer">
-                Logout
-              </p>
-            </div>
+            {showProfile && (
+              <div role="menu" className="absolute top-full right-0 mt-2 text-base font-medium text-gray-600 min-w-48 bg-stone-100 rounded shadow-lg flex flex-col p-2 z-20">
+                <button role="menuitem" onClick={() => goTo('/my-profile')} className="text-left px-3 py-2 rounded hover:bg-white hover:text-black">My Profile</button>
+                <button role="menuitem" onClick={() => goTo('/my-appointment')} className="text-left px-3 py-2 rounded hover:bg-white hover:text-black">My Appointment</button>
+                <button role="menuitem" onClick={() => { setShowProfile(false); logout() }} className="text-left px-3 py-2 rounded hover:bg-white hover:text-black">Logout</button>
+              </div>
+            )}
           </div>
         ) : (
           <button

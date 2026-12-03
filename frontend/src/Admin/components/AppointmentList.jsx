@@ -62,7 +62,13 @@ const AppointmentList = ({ appointments, pageStart = 0, loading, error, onRetry,
     </div>
   )
 
-  const when = (item) => [slotDateFormat(item.slotDate), item.slotTime].filter((x) => x && x !== '-').join(', ') || '-'
+  // old records have no slot date: show when the booking was made instead, so the row is never date-less
+  const bookedOn = (item) => (item.bookedAt ? new Date(item.bookedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+  const when = (item) => {
+    const date = slotDateFormat(item.slotDate)
+    if (date !== '-') return [date, item.slotTime].filter(Boolean).join(', ')
+    return [bookedOn(item) && `${bookedOn(item)} (booked)`, item.slotTime].filter(Boolean).join(', ') || '-'
+  }
   const money = (item) => `${currency}${item.amount ?? '-'}`
 
   // minmax(0, ...) stops long names or dates from pushing the columns out of line between rows
