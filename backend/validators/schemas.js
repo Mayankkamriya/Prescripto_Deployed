@@ -62,6 +62,7 @@ export const bookAppointmentSchema = z.object({
 })
 
 export const appointmentIdSchema = z.object({ appointmentId: objectId('Appointment') })
+export const appointmentIdQuerySchema = appointmentIdSchema
 
 export const addDoctorSchema = z.object({
   name: text('Name', 2, 60),

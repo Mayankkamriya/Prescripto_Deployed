@@ -96,6 +96,43 @@ export const createPayment = async (req, res) => {
   }
 }
 
+// Short summary shown on the payment result page. A payment that is still pending is re-checked with
+// the gateway first, so the page can flip from "pending" to "paid" without the user doing anything.
+export const paymentSummary = async (req, res) => {
+  try {
+    const { appointmentId, userId } = req.body
+    let appointment = await appointmentModel.findById(String(req.query.appointmentId || appointmentId))
+    if (!appointment || appointment.userId !== userId) {
+      return res.json({ success: false, message: 'Appointment not found' })
+    }
+
+    if (!appointment.payment && appointment.paymentDetails?.state === 'PENDING') {
+      appointment = (await settlePayment(appointment).catch(() => null)) || appointment
+    }
+
+    res.json({
+      success: true,
+      appointment: {
+        id: appointment._id,
+        doctorName: appointment.docData?.name,
+        speciality: appointment.docData?.speciality,
+        doctorImage: appointment.docData?.image,
+        slotDate: appointment.slotDate,
+        slotTime: appointment.slotTime,
+        amount: appointment.amount,
+        paid: appointment.payment,
+        cancelled: appointment.cancelled,
+        paymentState: appointment.paymentDetails?.state,
+        transactionId: appointment.paymentDetails?.transactionId,
+        paidAt: appointment.payment ? appointment.paymentDetails?.date : undefined,
+      },
+    })
+  } catch (error) {
+    console.log('payment summary error:', error.message)
+    res.json({ success: false, message: 'Could not load the payment details' })
+  }
+}
+
 // Gateway redirects the browser here after payment. The url is never trusted:
 // the real state is fetched from the gateway and the amount is verified.
 export const paymentCallback = async (req, res) => {

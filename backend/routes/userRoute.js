@@ -1,12 +1,12 @@
 import express from 'express'
 import { registerUser, loginUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment } from '../controllers/userController.js'
-import { createPayment, paymentCallback, paymentWebhook, mockCheckout, mockPay } from '../services/paymentHandlers.js'
+import { createPayment, paymentCallback, paymentWebhook, paymentSummary, mockCheckout, mockPay } from '../services/paymentHandlers.js'
 import authUser from '../middlewares/authUser.js'
 import upload from '../middlewares/multer.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'
 import maintenance from '../middlewares/maintenance.js'
-import { registerSchema, loginSchema, updateProfileSchema, bookAppointmentSchema, appointmentIdSchema, listQuerySchema } from '../validators/schemas.js'
+import { registerSchema, loginSchema, updateProfileSchema, bookAppointmentSchema, appointmentIdSchema, appointmentIdQuerySchema, listQuerySchema } from '../validators/schemas.js'
 
 const userRouter = express.Router()
 
@@ -27,6 +27,7 @@ userRouter.post('/cancel-appointment', authUser, validate(appointmentIdSchema), 
 
 // payments
 userRouter.post('/create-order', authUser, payLimit, validate(appointmentIdSchema), createPayment)
+userRouter.get('/payment-summary', authUser, validate(appointmentIdQuerySchema, 'query'), paymentSummary)
 userRouter.all('/payment-callback', paymentCallback) // gateway redirect, verified server-side
 userRouter.post('/phonepe-webhook', paymentWebhook) // gateway server-to-server notification, verified server-side
 userRouter.get('/mock-checkout', mockCheckout) // test gateway page
