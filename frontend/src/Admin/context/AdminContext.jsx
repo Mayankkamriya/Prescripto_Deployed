@@ -70,6 +70,7 @@ const cancelAppointment = async (appointmentId)=>{
         if (data.success) {
             toast.success(data.message)
             getAllAppointments(appointmentPage.page)
+            getDashData() // keep the dashboard numbers in sync
         } else {
             toast.error(data.message)
         }
@@ -85,6 +86,7 @@ const CompleteAppointment = async (appointmentId) =>{
         if (data.success) {
             toast.success(data.message)
             getAllAppointments(appointmentPage.page)
+            getDashData() // keep the dashboard numbers in sync
         } else {
             toast.error(data.message)
         }

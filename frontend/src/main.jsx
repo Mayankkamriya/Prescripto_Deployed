@@ -4,6 +4,7 @@ import './index.css'
 import { BrowserRouter } from 'react-router-dom'
 import axios from 'axios'
 import  AppContextProvider  from './context/AppContext.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 
 import AdminAppContextProvider from './Admin/context/AppContext.jsx'
 import DoctorContextProvider from './Admin/context/DoctorContext.jsx'
@@ -35,7 +36,9 @@ if (rootElement) {
         <AdminAppContextProvider>
 
           <AppContextProvider>
-            <App />
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
           </AppContextProvider>
 
         </AdminAppContextProvider>
