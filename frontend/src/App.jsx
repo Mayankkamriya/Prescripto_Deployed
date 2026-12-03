@@ -1,36 +1,37 @@
 
-import React, { useContext } from 'react';
+import React, { useContext, lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 // Admin Components
-import AdminLogin from './Admin/pages/Login';
 import { AdminContext } from './Admin/context/AdminContext';
 import { DoctorContext } from './Admin/context/DoctorContext';
-import Navbar from './Admin/components/Navbar';
-import Sidebar from './Admin/components/Sidebar';
-import AdminDashboard from './Admin/pages/Admin/Dashboard';
-import DoctorsList from './Admin/pages/Admin/DoctorsList';
-import AddDoctor from './Admin/pages/Admin/AddDoctor';
-import AllAppointments from './Admin/pages/Admin/AllApointments';
-import DoctorsAppointment from './Admin/pages/Doctor/DoctorsAppointment'
-import DoctorDashboard from './Admin/pages/Doctor/DoctorDashboard';
-import DoctorProfile from './Admin/pages/Doctor/DoctorProfile';
+const AdminLogin = lazy(() => import('./Admin/pages/Login'));
+const Navbar = lazy(() => import('./Admin/components/Navbar'));
+const Sidebar = lazy(() => import('./Admin/components/Sidebar'));
+const AdminDashboard = lazy(() => import('./Admin/pages/Admin/Dashboard'));
+const DoctorsList = lazy(() => import('./Admin/pages/Admin/DoctorsList'));
+const AddDoctor = lazy(() => import('./Admin/pages/Admin/AddDoctor'));
+const AllAppointments = lazy(() => import('./Admin/pages/Admin/AllApointments'));
+const DoctorsAppointment = lazy(() => import('./Admin/pages/Doctor/DoctorsAppointment'));
+const DoctorDashboard = lazy(() => import('./Admin/pages/Doctor/DoctorDashboard'));
+const DoctorProfile = lazy(() => import('./Admin/pages/Doctor/DoctorProfile'));
 
 // Frontend Components
 import Home from './pages/Home';
-import Doctor from './pages/Doctor';
-import About from './pages/About';
-import MyProfile from './pages/MyProfile';
-import Login from './pages/Login';
-import MyAppointment from './pages/MyAppointment';
-import Appointment from './pages/Appointment';
-import Contact from './pages/Contact';
+import Loader from './components/Loader';
+const Doctor = lazy(() => import('./pages/Doctor'));
+const About = lazy(() => import('./pages/About'));
+const MyProfile = lazy(() => import('./pages/MyProfile'));
+const Login = lazy(() => import('./pages/Login'));
+const MyAppointment = lazy(() => import('./pages/MyAppointment'));
+const Appointment = lazy(() => import('./pages/Appointment'));
+const Contact = lazy(() => import('./pages/Contact'));
 import NavbarFrontend from './components/Navbar';
 import Footer from './components/Footer';
 import PageTransition from './components/PageTransition';
-import PaymentSuccess from './pages/PaymentSuccess'
+const PaymentSuccess = lazy(() => import('./pages/PaymentSuccess'));
 
 const App = () => {
   const { atoken } = useContext(AdminContext);
@@ -41,9 +42,11 @@ const App = () => {
       <ToastContainer />
       {atoken || dToken ? (
         <div className="bg-[#F8F9FD]">
+          <Suspense fallback={<div className="flex justify-center items-center h-screen"><Loader /></div>}>
           <Navbar />
           <div className="flex items-start">
             <Sidebar />
+            <main className="flex-1 min-w-0">
             <Routes>
               {/* Admin Routes */}
               {/* <Route path="/" element={<AdminDashboard />} /> */}
@@ -57,11 +60,15 @@ const App = () => {
               <Route path="/doctor-appointments" element={<DoctorsAppointment />} />
               <Route path="/doctor-profile" element={<DoctorProfile />} />
             </Routes>
+            </main>
           </div>
+          </Suspense>
         </div>
       ) : (
         <div className="mx-4 sm:mx-[10%]">
           <NavbarFrontend />
+          <main>
+          <Suspense fallback={<div className="flex justify-center items-center h-96"><Loader /></div>}>
           <PageTransition>
             <Routes>
               {/* Frontend Routes */}
@@ -78,6 +85,8 @@ const App = () => {
               <Route path="/PaymentSuccess" element={<PaymentSuccess />} />
             </Routes>
           </PageTransition>
+          </Suspense>
+          </main>
           <Footer />
         </div>
       )}

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify'
 import Loader from '../components/Loader.jsx'
 import Pagination from '../components/Pagination.jsx'
 import ListFilters from '../components/ListFilters.jsx'
+import { optimizeImage } from '../utils/image.js'
 
 const months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -78,7 +79,7 @@ const MyAppointment = () => {
           appointments.map((item) => (
             <div className='grid grid-cols-[1fr_2fr] gap-4 sm:flex sm:gap-6 py-2 border-b' key={item._id}>
               <div>
-                <img className='w-32 bg-indigo-50' src={item.docData?.image} alt="" />
+                <img className='w-32 bg-indigo-50' src={optimizeImage(item.docData?.image, 200)} loading='lazy' decoding='async' alt={item.docData?.name} />
               </div>
               <div className='flex-1 text-sm text-zinc-600'>
                 <p className='text-neutral-800 font-semibold'>{item.docData?.name}</p>
@@ -139,7 +140,7 @@ const MyAppointment = () => {
                     {item.refund.state === 'COMPLETED' ? `Refunded ${currencySymbol}${item.refund.amount}` : item.refund.state === 'FAILED' ? 'Refund failed, please contact support' : 'Refund is being processed'}
                   </p>
                 )}
-                {item.isCompleted && <button className='sm:min-w-48 py-2 border border-green-500 rounded text-green-500'>Completed</button>}
+                {item.isCompleted && <button className='sm:min-w-48 py-2 border border-green-500 rounded text-green-700'>Completed</button>}
               </div>
             </div>
           ))

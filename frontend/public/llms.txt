@@ -1,0 +1,10 @@
+# Prescripto
+
+> Prescripto is a hospital appointment booking website. Patients browse doctors by speciality, book a time slot and pay online. Doctors and administrators manage appointments from a separate panel.
+
+## Pages
+
+- [Home](https://myprescripto.vercel.app/): Overview and top doctors
+- [All doctors](https://myprescripto.vercel.app/doctor): Search and filter doctors by speciality, availability and fees
+- [About](https://myprescripto.vercel.app/about): About Prescripto
+- [Contact](https://myprescripto.vercel.app/contact): Contact details

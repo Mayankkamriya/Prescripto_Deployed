@@ -58,7 +58,7 @@ return (
             <p className='text-red-400 text-xs font-medium'>Cancelled</p> 
             )
             : item.isCompleted
-              ? <p className='text-green-500 text-xs font-medium'>Completed</p>
+              ? <p className='text-green-700 text-xs font-medium'>Completed</p>
               : ( item.payment ? 
               <div className='grid grid-rows-2 items-center '>
                 <p className='text-gray-00 text-sm font-medium row-span-1 text-center'>Paid</p>

@@ -22,7 +22,7 @@ const Banner = () => {
 
             {/* --------------- Right side ------------- */}
     <div className='hidden md:block md:w-1/2 lg:w-[370px] relative'>
-        <img className='w-full h-auto buttom-0 right-0 max-w-md' src={assets.appointment_img} alt="" />
+        <img className='w-full h-auto buttom-0 right-0 max-w-md' src={assets.appointment_img} width='666' height='734' loading='lazy' decoding='async' alt='' />
     
     </div>
 

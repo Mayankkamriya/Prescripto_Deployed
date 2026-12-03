@@ -20,8 +20,8 @@ class ErrorBoundary extends Component {
         <h2 style={{ margin: 0 }}>Something went wrong</h2>
         <p style={{ margin: 0, color: '#6b7280' }}>This page could not be displayed. Please reload, or go back to the start.</p>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => window.location.reload()} style={{ padding: '8px 20px', borderRadius: 999, border: 0, background: '#5f6FFF', color: '#fff', cursor: 'pointer' }}>Reload</button>
-          <button onClick={() => { window.location.href = '/' }} style={{ padding: '8px 20px', borderRadius: 999, border: '1px solid #5f6FFF', background: '#fff', color: '#5f6FFF', cursor: 'pointer' }}>Go to start</button>
+          <button onClick={() => window.location.reload()} style={{ padding: '8px 20px', borderRadius: 999, border: 0, background: '#5061ff', color: '#fff', cursor: 'pointer' }}>Reload</button>
+          <button onClick={() => { window.location.href = '/' }} style={{ padding: '8px 20px', borderRadius: 999, border: '1px solid #5061ff', background: '#fff', color: '#5061ff', cursor: 'pointer' }}>Go to start</button>
         </div>
       </div>
     )

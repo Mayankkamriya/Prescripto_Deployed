@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { AppContext } from '../context/AppContext'
 import Loader from '../components/Loader.jsx'
 import Pagination from '../components/Pagination.jsx'
+import { optimizeImage } from '../utils/image.js'
 
 const Doctor = () => {
   const {speciality} = useParams()
@@ -68,11 +69,11 @@ const Doctor = () => {
           className="border border-blue-200 rounded-xl overflow-hidden cursor-pointer hover:translate-y-[-10px] transition-all duration-500"
           key={item._id}
         >
-          <img className="bg-blue-50" src={item.image} alt="" />
+          <img className="bg-blue-50" src={optimizeImage(item.image, 400)} width="400" height="400" loading="lazy" decoding="async" alt={item.name} />
           <div className="p-4">
             <div
               className={`flex items-center gap-2 text-sm text-center ${
-                item.available ? "text-green-500" : "text-gray-500"
+                item.available ? "text-green-700" : "text-gray-500"
               }`}
             >
               <p

@@ -1,5 +1,6 @@
 import React,{useContext, useEffect, useState} from 'react'
 import Pagination from '../../../components/Pagination.jsx'
+import { optimizeImage } from '../../../utils/image.js'
 import { AdminContext } from '../../context/AdminContext'
 
 const DoctorsList = () => {
@@ -35,7 +36,7 @@ return (
     {   filtered.length > 0 ? (
       filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item)=>(
         <div className='border border-indigo-200 rounded-xl max-w-56 overflow-hidden cursor-pointer group' key={item._id}>
-          <img className='bg-indigo-50 group-hover:bg-primary transition-all duration-500' src={item.image} alt="" />
+          <img className='bg-indigo-50 group-hover:bg-primary transition-all duration-500' src={optimizeImage(item.image, 300)} loading='lazy' decoding='async' alt={item.name} />
           <div className='p-4'>
             <p className='text-neutral-800 text-lg font-medium'>{item.name}</p>
             <p className='text-zinc-600 text-sm'>{item.speciality}</p>

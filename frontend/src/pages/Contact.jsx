@@ -10,7 +10,7 @@ const contact = () => {
     </div>
 
 <div className='my-10 flex flex-col justofy-center md:flex-row gap-10 mb-28  text-sm'>
-  <img className='w-full md:max-w-[360px]' src={assets.contact_image} alt="" />
+  <img className='w-full md:max-w-[360px]' src={assets.contact_image} width='720' height='720' decoding='async' alt='Contact Prescripto' />
     <div className='flex flex-col justofy-center items-start gap-6'>
      <p className='font-semibold text-lg text-gray-600'>OUR OFFICE</p>
      <p className='text-gray-500'>B-24 Road No.3, Alkapuri <br /> Ratlam (M.P.)</p>
