@@ -89,3 +89,11 @@ export const listQuerySchema = z.object({
   status: z.enum(['', 'upcoming', 'completed', 'cancelled', 'paid', 'unpaid']).optional(),
   search: z.string().max(60).optional(),
 })
+
+export const analyticsQuerySchema = z.object({ days: z.coerce.number().int().min(7).max(90).optional() })
+
+export const rescheduleSchema = z.object({
+  appointmentId: objectId('Appointment'),
+  slotDate: z.string({ required_error: 'Slot date is required' }).regex(/^\d{1,2}_\d{1,2}_\d{4}$/, 'Slot date is invalid'),
+  slotTime: z.string({ required_error: 'Slot time is required' }).trim().min(3, 'Slot time is invalid').max(15, 'Slot time is invalid'),
+})

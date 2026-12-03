@@ -1,12 +1,12 @@
 import express from 'express'
-import { registerUser, loginUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment } from '../controllers/userController.js'
+import { registerUser, loginUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment, rescheduleAppointment, getInvoice } from '../controllers/userController.js'
 import { createPayment, paymentCallback, paymentWebhook, paymentSummary, mockCheckout, mockPay } from '../services/paymentHandlers.js'
 import authUser from '../middlewares/authUser.js'
 import upload from '../middlewares/multer.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'
 import maintenance from '../middlewares/maintenance.js'
-import { registerSchema, loginSchema, updateProfileSchema, bookAppointmentSchema, appointmentIdSchema, appointmentIdQuerySchema, listQuerySchema } from '../validators/schemas.js'
+import { registerSchema, loginSchema, updateProfileSchema, bookAppointmentSchema, appointmentIdSchema, appointmentIdQuerySchema, listQuerySchema, rescheduleSchema } from '../validators/schemas.js'
 
 const userRouter = express.Router()
 
@@ -23,6 +23,8 @@ userRouter.post('/update-profile', upload.single('image'), authUser, validate(up
 userRouter.post('/book-appointment', authUser, bookLimit, validate(bookAppointmentSchema), maintenance, bookAppointment)
 
 userRouter.get('/appointments', authUser, validate(listQuerySchema, 'query'), maintenance, listAppointment)
+userRouter.post('/reschedule-appointment', authUser, bookLimit, validate(rescheduleSchema), maintenance, rescheduleAppointment)
+userRouter.get('/invoice', authUser, validate(appointmentIdQuerySchema, 'query'), getInvoice)
 userRouter.post('/cancel-appointment', authUser, validate(appointmentIdSchema), cancelAppointment)
 
 // payments

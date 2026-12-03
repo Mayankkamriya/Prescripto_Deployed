@@ -7,6 +7,7 @@ import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
 import { getPagination, pageInfo, buildAppointmentFilter } from "../utils/helpers.js";
 import { cancelAppointmentAtomic } from "../services/appointmentService.js";
+import { withDetails } from "../services/appointmentView.js";
 
 export const addDoctor = async (req, res) => {
   try {
@@ -110,7 +111,7 @@ export const appointmentsAdmin = async (req, res) => {
       appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
       appointmentModel.countDocuments(filter)
     ])
-    res.json({ success: true, appointments, ...pageInfo(total, page, limit) })
+    res.json({ success: true, appointments: await withDetails(appointments), ...pageInfo(total, page, limit) })
   } catch (error) {
     console.log(error);
     res.json({ success: false, message: error.message });
@@ -167,7 +168,106 @@ export const adminDashboard = async (req, res) => {
       appointmentModel.find({}).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState -paymentDetails.redirectUrl')
     ])
 
-    res.json({ success: true, dashData: { doctors, appointments, patients, latestAppointments } })
+    res.json({ success: true, dashData: { doctors, appointments, patients, latestAppointments: await withDetails(latestAppointments) } })
+  } catch (error) {
+    console.log(error)
+    res.json({ success: false, message: error.message })
+  }
+}
+
+// Payments and booking analytics for the admin dashboard (last `days` days, default 30)
+export const adminAnalytics = async (req, res) => {
+  try {
+    const days = Math.min(Math.max(parseInt(req.query.days) || 30, 7), 90)
+    const offsetMin = Number(process.env.APP_TZ_OFFSET_MIN ?? 330)
+    const tz = `${offsetMin < 0 ? '-' : '+'}${String(Math.floor(Math.abs(offsetMin) / 60)).padStart(2, '0')}:${String(Math.abs(offsetMin) % 60).padStart(2, '0')}`
+    const since = Date.now() - days * 86400000
+    const day = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: { $toDate: field }, timezone: tz } })
+    const paidAt = { $ifNull: ['$paymentDetails.date', '$date'] }
+
+    const [r] = await appointmentModel.aggregate([{
+      $facet: {
+        revenue: [
+          { $match: { payment: true } },
+          { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+        ],
+        revenueRange: [
+          { $match: { payment: true, $expr: { $gte: [paidAt, since] } } },
+          { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+        ],
+        refunds: [
+          { $match: { 'refund.state': { $exists: true } } },
+          { $group: { _id: '$refund.state', count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$refund.amount', '$amount'] } } } },
+        ],
+        status: [
+          { $group: {
+            _id: {
+              $switch: { branches: [
+                { case: '$cancelled', then: 'cancelled' },
+                { case: '$isCompleted', then: 'completed' },
+                { case: '$payment', then: 'upcoming' },
+              ], default: 'unpaid' },
+            },
+            count: { $sum: 1 },
+          } },
+        ],
+        paymentStates: [
+          { $match: { 'paymentDetails.state': { $exists: true } } },
+          { $group: { _id: '$paymentDetails.state', count: { $sum: 1 } } },
+        ],
+        bookingsByDay: [
+          { $match: { date: { $gte: since } } },
+          { $group: { _id: day('$date'), bookings: { $sum: 1 } } },
+        ],
+        revenueByDay: [
+          { $match: { payment: true, $expr: { $gte: [paidAt, since] } } },
+          { $group: { _id: day(paidAt), revenue: { $sum: '$amount' }, paid: { $sum: 1 } } },
+        ],
+        topDoctors: [
+          { $match: { payment: true } },
+          { $group: { _id: '$docId', name: { $first: '$docData.name' }, revenue: { $sum: '$amount' }, paid: { $sum: 1 } } },
+          { $sort: { revenue: -1 } },
+          { $limit: 5 },
+        ],
+      },
+    }])
+
+    const sum = (rows, key = 'count') => (rows || []).reduce((n, x) => n + (x[key] || 0), 0)
+    const byKey = (rows, key = 'count') => Object.fromEntries((rows || []).map((x) => [x._id, x[key]]))
+    const bookings = byKey(r.bookingsByDay, 'bookings')
+    const revenue = byKey(r.revenueByDay, 'revenue')
+
+    // one point per day, including days with no activity
+    const series = []
+    for (let i = days - 1; i >= 0; i--) {
+      const key = new Date(Date.now() + offsetMin * 60000 - i * 86400000).toISOString().slice(0, 10)
+      series.push({ date: key, bookings: bookings[key] || 0, revenue: revenue[key] || 0 })
+    }
+
+    // names for doctors whose appointment records have no copied doctor details
+    const unnamed = r.topDoctors.filter((d) => !d.name && /^[a-f\d]{24}$/i.test(String(d._id)))
+    if (unnamed.length) {
+      const docs = await doctorModel.find({ _id: { $in: unnamed.map((d) => d._id) } }).select('name').lean()
+      const names = new Map(docs.map((d) => [String(d._id), d.name]))
+      for (const d of unnamed) d.name = names.get(String(d._id))
+    }
+
+    const refunds = r.refunds || []
+    res.json({
+      success: true,
+      analytics: {
+        days,
+        totalRevenue: r.revenue[0]?.total || 0,
+        paidAppointments: r.revenue[0]?.count || 0,
+        rangeRevenue: r.revenueRange[0]?.total || 0,
+        rangePaid: r.revenueRange[0]?.count || 0,
+        refunded: { count: sum(refunds), amount: sum(refunds, 'amount'), byState: byKey(refunds) },
+        status: byKey(r.status),
+        paymentStates: byKey(r.paymentStates),
+        series,
+        topDoctors: r.topDoctors.map((d) => ({ id: d._id, name: d.name || 'Unknown doctor', revenue: d.revenue, paid: d.paid })),
+      },
+    })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })

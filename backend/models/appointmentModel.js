@@ -19,6 +19,10 @@ const appointmentSchema = new mongoose.Schema({
   expiresAt: { type: Number },
   reminderSent: { type: Boolean, default: false },
 
+  // rescheduling: how many times the patient moved this appointment, and where it was before
+  rescheduleCount: { type: Number, default: 0 },
+  rescheduleHistory: [{ slotDate: String, slotTime: String, at: Number, _id: false }],
+
   // payment details, filled in by the payment gateway flow
   paymentDetails: {
     orderId: { type: String },

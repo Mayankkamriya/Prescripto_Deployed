@@ -1,12 +1,12 @@
 import express from 'express'
-import {addDoctor,allDoctors,loginAdmin, appointmentsAdmin, appointmentcancel, appointmentcomplete, adminDashboard} from '../controllers/adminController.js'
+import {addDoctor,allDoctors,loginAdmin, appointmentsAdmin, appointmentcancel, appointmentcomplete, adminDashboard, adminAnalytics} from '../controllers/adminController.js'
 import upload from '../middlewares/multer.js'
 import authAdmin from '../middlewares/authmiddleware.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'
 import maintenance from '../middlewares/maintenance.js'
 import { changeAvailablity } from '../controllers/doctorContoller.js'
-import { adminLoginSchema, addDoctorSchema, appointmentIdSchema, listQuerySchema } from '../validators/schemas.js'
+import { adminLoginSchema, addDoctorSchema, appointmentIdSchema, listQuerySchema, analyticsQuerySchema } from '../validators/schemas.js'
 
 const adminRouter = express.Router()
 
@@ -20,5 +20,6 @@ adminRouter.get('/appointments', authAdmin, validate(listQuerySchema, 'query'), 
 adminRouter.post('/cancel-appointment', authAdmin, validate(appointmentIdSchema), appointmentcancel)
 adminRouter.post('/complete-appointment', authAdmin, validate(appointmentIdSchema), appointmentcomplete)
 adminRouter.get('/dashboard', authAdmin, adminDashboard)
+adminRouter.get('/analytics', authAdmin, validate(analyticsQuerySchema, 'query'), adminAnalytics)
 
 export default adminRouter

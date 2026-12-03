@@ -1,0 +1,37 @@
+import mongoose from 'mongoose'
+import doctorModel from '../models/doctorModel.js'
+import userModel from '../models/userModel.js'
+
+const isId = (id) => mongoose.isValidObjectId(id) && /^[a-f\d]{24}$/i.test(String(id))
+
+// Old or damaged appointment records can be missing the copied patient/doctor details. For display only,
+// fill the gaps from the live user and doctor records, so the lists show real names instead of "Unknown".
+// Nothing is written to the database here (the repair script does that).
+export const withDetails = async (appointments) => {
+  const list = appointments.map((a) => (a?.toObject ? a.toObject() : a))
+  const needDocs = new Set()
+  const needUsers = new Set()
+  for (const a of list) {
+    if ((!a.docData?.name || a.amount == null) && isId(a.docId)) needDocs.add(String(a.docId))
+    if (!a.userData?.name && isId(a.userId)) needUsers.add(String(a.userId))
+  }
+  if (!needDocs.size && !needUsers.size) return list
+
+  const [docs, users] = await Promise.all([
+    needDocs.size ? doctorModel.find({ _id: { $in: [...needDocs] } }).select('name image speciality fees').lean() : [],
+    needUsers.size ? userModel.find({ _id: { $in: [...needUsers] } }).select('name image dob email phone').lean() : [],
+  ])
+  const docById = new Map(docs.map((d) => [String(d._id), d]))
+  const userById = new Map(users.map((u) => [String(u._id), u]))
+
+  return list.map((a) => {
+    const doc = docById.get(String(a.docId))
+    const user = userById.get(String(a.userId))
+    return {
+      ...a,
+      docData: a.docData?.name ? a.docData : doc ? { ...(a.docData || {}), name: doc.name, image: doc.image, speciality: doc.speciality, fees: doc.fees } : a.docData,
+      userData: a.userData?.name ? a.userData : user ? { ...(a.userData || {}), name: user.name, image: user.image, dob: user.dob, email: user.email, phone: user.phone } : a.userData,
+      amount: a.amount ?? doc?.fees,
+    }
+  })
+}

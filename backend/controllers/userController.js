@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import validator from 'validator'
 import { getPagination, pageInfo, encodeData, buildAppointmentFilter, slotToTimestamp } from '../utils/helpers.js'
 import { HOLD_MINUTES, cancelAppointmentAtomic } from '../services/appointmentService.js'
+import { withDetails } from '../services/appointmentView.js'
 
 const signToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' })
 
@@ -211,5 +212,101 @@ const cancelAppointment = async (req, res) => {
     }
 }
 
+const MAX_RESCHEDULES = 2
+const MIN_NOTICE_MS = 2 * 3600000 // an appointment cannot be moved in its last 2 hours
+
+// API to move an appointment to another slot of the same doctor (the fee stays the same, so no refund is needed).
+// The unique slot index decides races, exactly like a new booking.
+const rescheduleAppointment = async (req, res) => {
+    try {
+        const { userId, appointmentId, slotDate, slotTime } = req.body
+
+        const current = await appointmentModel.findById(appointmentId)
+        if (!current || current.userId !== userId) return res.json({ success: false, message: 'Appointment not found' })
+        if (current.cancelled) return res.json({ success: false, message: 'Appointment is cancelled' })
+        if (current.isCompleted) return res.json({ success: false, message: 'Appointment is already completed' })
+        if ((current.rescheduleCount || 0) >= MAX_RESCHEDULES) {
+            return res.json({ success: false, message: `An appointment can be rescheduled only ${MAX_RESCHEDULES} times` })
+        }
+        if (current.slotDate === slotDate && current.slotTime === slotTime) {
+            return res.json({ success: false, message: 'Please choose a different slot' })
+        }
+
+        const oldAt = slotToTimestamp(current.slotDate, current.slotTime)
+        if (!isNaN(oldAt) && oldAt - Date.now() < MIN_NOTICE_MS) {
+            return res.json({ success: false, message: 'This appointment starts soon and can no longer be moved' })
+        }
+
+        const newAt = slotToTimestamp(slotDate, slotTime)
+        if (isNaN(newAt) || newAt < Date.now() + 5 * 60000 || newAt > Date.now() + 9 * 86400000) {
+            return res.json({ success: false, message: 'This slot is not open for booking' })
+        }
+
+        const doctor = await doctorModel.findById(current.docId).select('available').lean()
+        if (!doctor?.available) return res.json({ success: false, message: 'Doctor not available' })
+        if (await appointmentModel.exists({ docId: current.docId, slotDate, slotTime, cancelled: false })) {
+            return res.json({ success: false, message: 'Slot not available' })
+        }
+
+        let updated
+        try {
+            updated = await appointmentModel.findOneAndUpdate(
+                { _id: appointmentId, userId, cancelled: false, isCompleted: false, slotDate: current.slotDate, slotTime: current.slotTime, rescheduleCount: { $lt: MAX_RESCHEDULES } },
+                {
+                    $set: {
+                        slotDate, slotTime, reminderSent: false,
+                        // an unpaid appointment gets a fresh payment hold on its new slot
+                        ...(current.payment ? {} : { expiresAt: Date.now() + HOLD_MINUTES * 60000 }),
+                    },
+                    $inc: { rescheduleCount: 1 },
+                    $push: { rescheduleHistory: { slotDate: current.slotDate, slotTime: current.slotTime, at: Date.now() } },
+                },
+                { new: true }
+            )
+        } catch (saveError) {
+            if (saveError.code === 11000) return res.json({ success: false, message: 'Slot not available' })
+            throw saveError
+        }
+        if (!updated) return res.json({ success: false, message: 'The appointment changed, please refresh and try again' })
+
+        res.json({ success: true, message: 'Appointment rescheduled', slotDate, slotTime, expiresAt: updated.expiresAt })
+    } catch (error) {
+        console.log(error)
+        res.json({ success: false, message: 'Could not reschedule the appointment' })
+    }
+}
+
+// API to get the invoice of a paid appointment (shown as a printable page in the frontend)
+const getInvoice = async (req, res) => {
+    try {
+        const { userId } = req.body
+        const found = await appointmentModel.findById(String(req.query.appointmentId)).lean()
+        if (!found || found.userId !== userId) return res.json({ success: false, message: 'Appointment not found' })
+        if (!found.payment) return res.json({ success: false, message: 'An invoice is available after payment' })
+
+        const [a] = await withDetails([found])
+        const paidAt = a.paymentDetails?.date || a.date
+        const month = new Date(paidAt).toISOString().slice(0, 7).replace('-', '')
+        res.json({
+            success: true,
+            invoice: {
+                number: `INV-${month}-${String(a._id).slice(-6).toUpperCase()}`,
+                issuedAt: paidAt,
+                patient: { name: a.userData?.name, email: a.userData?.email, phone: a.userData?.phone },
+                doctor: { name: a.docData?.name, speciality: a.docData?.speciality },
+                slotDate: a.slotDate,
+                slotTime: a.slotTime,
+                amount: a.amount,
+                transactionId: a.paymentDetails?.transactionId,
+                cancelled: !!a.cancelled,
+                refund: a.refund?.state ? { state: a.refund.state, amount: a.refund.amount ?? a.amount, date: a.refund.date } : undefined,
+            },
+        })
+    } catch (error) {
+        console.log(error)
+        res.json({ success: false, message: 'Could not load the invoice' })
+    }
+}
+
 export {registerUser, loginUser, getProfile, updateProfile,
-    bookAppointment, listAppointment, cancelAppointment }
+    bookAppointment, listAppointment, cancelAppointment, rescheduleAppointment, getInvoice }

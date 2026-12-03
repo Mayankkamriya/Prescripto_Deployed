@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
 import { getPagination, pageInfo, encodeData, buildAppointmentFilter, nearbySlotDates } from '../utils/helpers.js'
 import { cancelAppointmentAtomic } from '../services/appointmentService.js'
+import { withDetails } from '../services/appointmentView.js'
 
 const changeAvailablity = async (req, res) => {
   try {
@@ -82,7 +83,7 @@ const appointmentsDoctors = async (req, res) => {
       appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
       appointmentModel.countDocuments(filter)
     ])
-    res.json({ success: true, appointments, ...pageInfo(total, page, limit) })
+    res.json({ success: true, appointments: await withDetails(appointments), ...pageInfo(total, page, limit) })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })
@@ -150,7 +151,7 @@ const doctorDashboard = async (req, res) => {
         earnings: earningsResult[0]?.total || 0,
         appointments,
         patients: patients.length,
-        latestAppoitnments: latest
+        latestAppoitnments: await withDetails(latest)
       }
     })
   } catch (error) {
