@@ -21,7 +21,6 @@ const onSubmitHandler = async (event)=>{
     if (state === 'Sign Up') {
       const {data} = await axios.post(backendUrl + '/api/user/register' ,{name,email,password})
       if (data.success) {
-        console.log('Token:', data.token); 
         localStorage.setItem('token',data.token)
         setToken(data.token)
       } else {
