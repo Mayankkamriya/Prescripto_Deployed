@@ -1,169 +1,145 @@
-import React, { useContext, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import { assets } from '../../assets/assets'
 import { AdminContext } from '../../context/AdminContext'
 import axios  from 'axios'
-import { toast } from 'react-toastify'
+import { Button, Field, InlineAlert } from '../../../components/ui.jsx'
+
+const SPECIALITIES = ['General physician', 'Pediatricians', 'Gynecologist', 'Dermatologist', 'Neurologist', 'Gastroenterologist']
+const EXPERIENCE = Array.from({ length: 10 }, (_, i) => `${i + 1} Year`)
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MAX_IMAGE_MB = 4
+
+const empty = { name: '', email: '', password: '', experience: '1 Year', fees: '', about: '', speciality: SPECIALITIES[0], degree: '', address1: '', address2: '' }
+
+// the same rules the server applies, so problems show next to the field before anything is sent
+const validate = (v, image) => {
+  const e = {}
+  if (!image) e.image = 'Please choose a picture of the doctor.'
+  else if (!image.type?.startsWith('image/')) e.image = 'The file must be an image (JPG, PNG or WebP).'
+  else if (image.size > MAX_IMAGE_MB * 1024 * 1024) e.image = `The picture must be smaller than ${MAX_IMAGE_MB} MB.`
+  if (v.name.trim().length < 2) e.name = 'Enter the doctor\'s name (at least 2 characters).'
+  if (!emailPattern.test(v.email.trim())) e.email = 'Enter a valid email, for example doctor@example.com.'
+  if (v.password.length < 8) e.password = 'Use at least 8 characters.'
+  const fees = Number(v.fees)
+  if (!v.fees || !(fees > 0)) e.fees = 'Enter the fee, more than 0.'
+  else if (fees > 100000) e.fees = 'The fee is too high.'
+  if (v.degree.trim().length < 2) e.degree = 'Enter the education, for example MBBS.'
+  if (!v.address1.trim()) e.address1 = 'Enter address line 1.'
+  if (!v.address2.trim()) e.address2 = 'Enter address line 2.'
+  if (v.about.trim().length < 5) e.about = 'Write a short description (at least 5 characters).'
+  return e
+}
+
+const selectClass = 'mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200'
 
 const AddDoctor = () => {
+  const {backendUrl, atoken} = useContext(AdminContext)
+  const [image, setImage] = useState(null)
+  const [v, setV] = useState(empty)
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [saving, setSaving] = useState(false)
 
-const [docImg,setdocImg] = useState(false)
-const [Name,setName] = useState('')
-const [Email,setEmail] = useState('')
-const [Password,setPassword] = useState('')
-const [Experience,setExperience] = useState('1 Year')
-const [Fees,setFees] = useState('')
-const [About,setAbout] = useState('')
-const [Speciality,setSpeciality] = useState('General physician')
-const [Degree,setDegree] = useState('')
-const [Address1,setAddress1] = useState('')
-const [Address2,setAddress2] = useState('')
+  const preview = useMemo(() => (image && image.type?.startsWith('image/') ? URL.createObjectURL(image) : null), [image])
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
-const {backendUrl, atoken} = useContext(AdminContext)
+  const set = (key) => (e) => { setV((prev) => ({ ...prev, [key]: e.target.value })); setErrors((er) => ({ ...er, [key]: '' })); setSuccess('') }
 
-const onSubmitHandler = async (event)=> {
-  event.preventDefault()
+  const onSubmitHandler = async (event)=> {
+    event.preventDefault()
+    setFormError('')
+    setSuccess('')
 
-try {
-  if (!docImg) {
-    return toast.error('Image Not Selected')
+    const found = validate(v, image)
+    setErrors(found)
+    if (Object.keys(found).length) return
+
+    setSaving(true)
+    try {
+      const formData = new FormData()
+      formData.append('Image', image)
+      formData.append('name', v.name.trim())
+      formData.append('email', v.email.trim())
+      formData.append('password', v.password)
+      formData.append('experience', v.experience)
+      formData.append('fees', Number(v.fees))
+      formData.append('about', v.about.trim())
+      formData.append('speciality', v.speciality)
+      formData.append('degree', v.degree.trim())
+      formData.append('address', JSON.stringify({ line1: v.address1.trim(), line2: v.address2.trim() }))
+
+      const {data} = await axios.post(backendUrl +'/api/admin/add-doctor', formData, { headers: { atoken } })
+
+      if (data.success) {
+        setSuccess(data.message || 'Doctor added')
+        setImage(null)
+        setV(empty)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else {
+        setFormError(data.message || 'Could not add the doctor. Please try again.')
+      }
+    } catch (error) {
+      console.error('Error:', error)
+      setFormError(error.response?.data?.message || 'We could not reach the server. Check your connection and try again.')
+    }
+    setSaving(false)
   }
 
-  const formData = new FormData()
-  formData.append('Image' ,docImg)
-  formData.append('name' ,Name)
-  formData.append('email' ,Email)
-  formData.append('password' ,Password)
-  formData.append('experience' ,Experience)
-  formData.append('fees' ,Number(Fees))
-  formData.append('about' ,About)
-  formData.append('speciality' ,Speciality)
-  formData.append('degree' ,Degree)
-  formData.append('address' ,JSON.stringify({line1:Address1, line2:Address2}))
+  return (
+    <form onSubmit={onSubmitHandler} noValidate className='p-4 sm:p-5 w-full max-w-4xl'>
+      <h1 className='mb-3 text-lg font-medium'>Add Doctor</h1>
 
-//console log formdata
-formData.forEach((value,key)=>{
-  console.log(`${key} :${value} `)
-})
+      <div className='bg-white p-5 sm:p-8 border rounded-xl space-y-6'>
+        <InlineAlert tone='success'>{success}</InlineAlert>
+        <InlineAlert>{formError}</InlineAlert>
 
-const {data} =await axios.post(backendUrl +'/api/admin/add-doctor',formData,
-  {  headers: { 
-      'atoken': atoken, 
-      'Content-Type': 'multipart/form-data' 
-    }}
-  )
+        <div>
+          <div className='flex items-center gap-4 text-gray-500'>
+            <label htmlFor='doc-img' className='cursor-pointer'>
+              <img className='w-16 h-16 object-cover bg-gray-100 rounded-full' src={preview || assets.upload_area} alt='Upload doctor picture' />
+            </label>
+            <input onChange={(e)=> { setImage(e.target.files[0] || null); setErrors((er) => ({ ...er, image: '' })) }} type='file' accept='image/*' id='doc-img' className='sr-only' />
+            <label htmlFor='doc-img' className='text-sm cursor-pointer'>{image ? image.name : 'Upload doctor picture'}</label>
+          </div>
+          {errors.image && <p className='mt-1 text-xs text-red-600'>{errors.image}</p>}
+        </div>
 
-if(data.success){
-  toast.success(data.message)
-  setdocImg(false),
-  setName(''),
-  setEmail(''),
-  setPassword(''),
-  setFees(''),
-  setAbout(''),
-  setDegree(''),
-  setAddress1(''),
-  setAddress2('') 
+        <div className='grid md:grid-cols-2 gap-x-8 gap-y-4 text-gray-600'>
+          <Field label='Doctor name' value={v.name} onChange={set('name')} error={errors.name} autoComplete='off' />
+          <div>
+            <label htmlFor='speciality' className='block text-sm font-medium text-zinc-700'>Speciality</label>
+            <select id='speciality' value={v.speciality} onChange={set('speciality')} className={selectClass}>
+              {SPECIALITIES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
 
-} else {
-  toast.error(data.message)
-}
+          <Field label='Doctor email' type='email' value={v.email} onChange={set('email')} error={errors.email} autoComplete='off' />
+          <Field label='Education' value={v.degree} onChange={set('degree')} error={errors.degree} placeholder='For example MBBS' />
 
-} catch (error) {
-  console.error("Error:", error);
-  toast.error(error.response?.data?.message || "Server error occurred");
-}
+          <Field label='Doctor password' type='password' value={v.password} onChange={set('password')} error={errors.password} autoComplete='new-password' hint='At least 8 characters. The doctor uses this to log in.' />
+          <Field label='Address line 1' value={v.address1} onChange={set('address1')} error={errors.address1} />
 
-}
+          <div>
+            <label htmlFor='experience' className='block text-sm font-medium text-zinc-700'>Experience</label>
+            <select id='experience' value={v.experience} onChange={set('experience')} className={selectClass}>
+              {EXPERIENCE.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <Field label='Address line 2' value={v.address2} onChange={set('address2')} error={errors.address2} />
 
+          <Field label='Fees' type='number' inputMode='numeric' min='1' value={v.fees} onChange={set('fees')} error={errors.fees} />
+        </div>
 
-return (
-<form onSubmit={onSubmitHandler} className='m-5 w-full'>
-  <p className='mb-3 text-lg font-medium' >Add Doctor</p>
+        <div>
+          <label htmlFor='about' className='block text-sm font-medium text-zinc-700'>About doctor</label>
+          <textarea id='about' rows={5} value={v.about} onChange={set('about')} aria-invalid={errors.about ? 'true' : undefined} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${errors.about ? 'border-red-400 focus:ring-red-200' : 'border-zinc-300 focus:ring-indigo-200'}`} placeholder='Write about the doctor' />
+          {errors.about && <p className='mt-1 text-xs text-red-600'>{errors.about}</p>}
+        </div>
 
-<div className='bg-white px-8 py-8 border rounded w-full max-w-4xl max-h-[80vh] overflow-y-scroll'>
-  <div className='flex items-center gap-4 mb-8 text-gray-500'>
-    <label  htmlFor="doc-img">
-      <img className='w-16 bg-gray-100 rounded-full cursor-pointer' src={docImg ? URL.createObjectURL(docImg) :assets.upload_area} alt="" />
-    </label>
-    <input onChange={(e)=> setdocImg(e.target.files[0])} className='border rounded px-3 py-2' type="file" id="doc-img" hidden />
-    <p>Upload doctor <br />picture</p>
-  </div>
-
-  <div className='flex flex-col lg:flex-row items-start gap-10 text-gray-600'>
-    <div className='w-full lg:flex-1 flex flex-col gap-4'>
-
-      <div className='flex-1 flex flex-col gap-1'> 
-        <p>Doctor name</p>
-        <input onChange={(e)=> setName(e.target.value)} value={Name} className='border rounded px-3 py-2' type="text" placeholder='Name' required />
+        <Button type='submit' size='lg' loading={saving} className='w-full sm:w-auto'>{saving ? 'Adding...' : 'Add doctor'}</Button>
       </div>
-
-      <div className='flex-1 flex flex-col gap-1'> 
-        <p>Doctor Email</p>
-        <input onChange={(e)=> setEmail(e.target.value)} value={Email} className='border rounded px-3 py-2' type="email" placeholder='Email' required  autoComplete="email" />
-      </div>
-
-      <div className='flex-1 flex flex-col gap-1'> 
-        <p>Doctor Password</p>
-        <input onChange={(e)=> setPassword(e.target.value)} value={Password} className='border rounded px-3 py-2' type="password" placeholder='Password' required  autoComplete="current-password"/>
-      </div>
-
-      <div className='flex-1 flex flex-col gap-1'> 
-        <p>Experience</p>
-        <select onChange={(e)=> setExperience(e.target.value)} value={Experience} name="" id="experience-select">
-          <option value="1 Year">1 Year</option>
-          <option value="2 Year">2 Year</option>
-          <option value="3 Year">3 Year</option>
-          <option value="4 Year">4 Year</option>
-          <option value="5 Year">5 Year</option>
-          <option value="6 Year">6 Year</option>
-          <option value="7 Year">7 Year</option>
-          <option value="8 Year">8 Year</option>
-          <option value="9 Year">9 Year</option>
-          <option value="10 Year">10 Year</option>
-        </select>
-      </div>
-
-      <div className='flex-1 flex flex-col gap-1'> 
-        <p>Fees</p>
-        <input onChange={(e)=> setFees(e.target.value)} value={Fees} className='border rounded px-3 py-2' type="number" placeholder='fees' required />
-      </div>
-    </div>
-
-  <div className='w-full lg:flex-1 flex flex-col gap-4'>
-    <div className='flex-1 flex flex-col gap-1'>
-      <p>Speciality</p>
-      <select onChange={(e)=> setSpeciality(e.target.value)} value={Speciality} name="" id="speciality-select">
-        <option value="General physician">General physician</option>
-        <option value="Pediatricians">Pediatricians</option>
-        <option value="Gynecologist">Gynecologist</option>
-        <option value="Dermatologist">Dermatologist</option>
-        <option value="Neurologist">Neurologist</option>
-        <option value="Gastroenterologist">Gastroenterologist</option>
-      </select>
-    </div>
-
-  <div className='flex-1 flex flex-col gap-1'> 
-    <p>Education</p>
-    <input onChange={(e)=> setDegree(e.target.value)} value={Degree} className='border rounded px-3 py-2' type="text" placeholder='Education' required />
-  </div>
-
-  <div className='flex-1 flex flex-col gap-1'> 
-    <p >Address</p>
-    <input onChange={(e)=> setAddress1(e.target.value)} value={Address1} className='border rounded px-3 py-2' type="text" placeholder='Address 1' required />
-    <input onChange={(e)=> setAddress2(e.target.value)} value={Address2} className='border rounded px-3 py-2' type="text" placeholder='Address 2' required />
-  </div>
-</div>
-</div>
-
-<div > 
-  <p className='mt-4 mb-2'>About Doctor</p>
-  <textarea onChange={(e)=> setAbout(e.target.value)} value={About} className='w-full px-4 pt-2 border roundeed' placeholder='Write about doctor' row={5} required />
-</div>
-
-<button  type='submit' className='bg-primary px-10 py-3 mt-4 text-white rounded-full'>Add doctor</button>
-
-</div>
-  </form>
+    </form>
   )
 }
 

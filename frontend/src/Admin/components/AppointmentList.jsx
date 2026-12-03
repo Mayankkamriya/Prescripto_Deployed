@@ -62,7 +62,7 @@ const AppointmentList = ({ appointments, pageStart = 0, loading, error, onRetry,
     </div>
   )
 
-  const when = (item) => `${slotDateFormat(item.slotDate)}, ${item.slotTime || '-'}`
+  const when = (item) => [slotDateFormat(item.slotDate), item.slotTime].filter((x) => x && x !== '-').join(', ') || '-'
   const money = (item) => `${currency}${item.amount ?? '-'}`
 
   // minmax(0, ...) stops long names or dates from pushing the columns out of line between rows

@@ -45,10 +45,16 @@ const appointmentSchema = new mongoose.Schema({
 });
 
 // The database itself guarantees that one doctor/date/time can only have ONE active appointment.
-// Cancelled appointments are ignored by this index, so a cancelled slot can be booked again.
+// Cancelled appointments are ignored, and so are old records that have no slot at all (they would all look
+// identical to the index and make it impossible to build). The name has a version so it never clashes with
+// an index created earlier with different options.
 appointmentSchema.index(
   { docId: 1, slotDate: 1, slotTime: 1 },
-  { unique: true, partialFilterExpression: { cancelled: false }, name: 'unique_active_slot' }
+  {
+    unique: true,
+    name: 'unique_active_slot_v2',
+    partialFilterExpression: { cancelled: false, docId: { $type: 'string' }, slotDate: { $type: 'string' }, slotTime: { $type: 'string' } },
+  }
 );
 appointmentSchema.index({ userId: 1, date: -1 });
 appointmentSchema.index({ docId: 1, date: -1 });

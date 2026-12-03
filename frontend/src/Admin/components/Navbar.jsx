@@ -36,10 +36,11 @@ import { DoctorContext } from '../context/DoctorContext'
   };
 
   useEffect(() => {
-    if (!atoken ) {
+    // a doctor has no admin token, so only leave when nobody is logged in
+    if (!atoken && !dToken) {
       navigate('/login', { replace: true });
     }
-  }, [atoken]);
+  }, [atoken, dToken, navigate]);
   
 
   return (

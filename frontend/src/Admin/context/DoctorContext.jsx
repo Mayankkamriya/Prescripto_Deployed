@@ -15,6 +15,7 @@ const DoctorContextProvider =(props) =>{
     const appointmentFilters = useRef({ search: '', status: '' })
     const [dashData, setDashData] = useState(false)
     const [ProfileData, setProfileData] = useState(false)
+    const [profileError, setProfileError] = useState('')
 
 // passing `filters` ({search, status}) changes the filter; without it the last filter is kept
 const getAppointments = async (page = 1, filters, limit = 10) => {
@@ -90,11 +91,14 @@ const getProfileData = async () =>{
      const {data} = await axios.get(backendUrl + '/api/doctor/profile', {headers: {dToken}})
      if (data.success) {
       setProfileData(data.ProfileData)
+      setProfileError('')
+    } else {
+      setProfileError(data.message || 'Could not load your profile')
     }
 
     } catch (error) {
     console.log(error)
-    toast.error(error.message)
+    setProfileError(error.response?.data?.message || error.message)
   }
 }
 
@@ -110,13 +114,11 @@ const updateProfile = async (updateData) => {
       getProfileData(); // Refresh profile data after update
       return { success: true, message: data.message };
     } else {
-      toast.error(data.message);
       return { success: false, message: data.message };
     }
   } catch (error) {
     console.error("Error Response:", error.response);
-    toast.error(error.response?.data?.message || error.message);
-    return { success: false, message: error.message };
+    return { success: false, message: error.response?.data?.message || error.message };
   }
 };
 
@@ -124,7 +126,7 @@ const updateProfile = async (updateData) => {
         appointments, appointmentPage, appointmentsLoading, appointmentsError, setDToken, setAppointments, 
         CancelAppointment, CompleteAppointment,
         dashData, setDashData, getDashData,
-       setProfileData, ProfileData, getProfileData,
+       setProfileData, ProfileData, profileError, getProfileData,
        updateProfile }
 
     return (

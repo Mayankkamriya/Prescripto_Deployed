@@ -24,14 +24,16 @@ const broken = await appointmentModel.find({
     { userData: { $exists: false } }, { 'userData.name': { $exists: false } },
     { docData: { $exists: false } }, { 'docData.name': { $exists: false } },
     { amount: { $exists: false } }, { slotDate: { $exists: false } }, { slotTime: { $exists: false } },
-    { date: { $exists: false } },
+    { date: { $exists: false } }, { docId: { $exists: false } },
   ],
 }).lean()
 
 console.log(`Appointments checked with problems: ${broken.length} of ${await appointmentModel.estimatedDocumentCount()}`)
 
 const stats = { fixable: 0, fixed: 0, noSlot: [], orphan: [], closed: 0 }
-for (const a of broken) {
+for (const raw of broken) {
+  // older records: doctorId / time instead of docId / slotTime
+  const a = { ...raw, docId: raw.docId || raw.doctorId, slotTime: raw.slotTime || raw.time }
   const [doc, user] = await Promise.all([
     isId(a.docId) ? doctorModel.findById(a.docId).select('-password -slots_booked').lean() : null,
     isId(a.userId) ? userModel.findById(a.userId).select('-password').lean() : null,
@@ -40,6 +42,8 @@ for (const a of broken) {
   if (!a.docData?.name && doc) set.docData = doc
   if (!a.userData?.name && user) set.userData = user
   if (a.amount == null && doc) set.amount = doc.fees
+  if (!raw.docId && a.docId) set.docId = a.docId
+  if (!raw.slotTime && a.slotTime) set.slotTime = a.slotTime
   if (a.date == null) set.date = a._id.getTimestamp().getTime()
 
   if (!a.docData?.name && !doc) stats.orphan.push(String(a._id) + ' (doctor no longer exists)')

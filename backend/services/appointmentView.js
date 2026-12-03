@@ -4,11 +4,15 @@ import userModel from '../models/userModel.js'
 
 const isId = (id) => mongoose.isValidObjectId(id) && /^[a-f\d]{24}$/i.test(String(id))
 
+// Records from an older version of the app store only ids: `doctorId` instead of `docId`, `time` instead of `slotTime`,
+// and no copied patient/doctor details. They are translated to the current shape here.
+const normalize = (a) => ({ ...a, docId: a.docId || a.doctorId, slotTime: a.slotTime || a.time })
+
 // Old or damaged appointment records can be missing the copied patient/doctor details. For display only,
 // fill the gaps from the live user and doctor records, so the lists show real names instead of "Unknown".
 // Nothing is written to the database here (the repair script does that).
 export const withDetails = async (appointments) => {
-  const list = appointments.map((a) => (a?.toObject ? a.toObject() : a))
+  const list = appointments.map((a) => normalize(a?.toObject ? a.toObject() : a))
   const needDocs = new Set()
   const needUsers = new Set()
   for (const a of list) {

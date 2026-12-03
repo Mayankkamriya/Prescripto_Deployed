@@ -1,102 +1,112 @@
 import React, { useContext, useState, useEffect }  from 'react'
 import {AppContext} from '../../context/AppContext'
 import { DoctorContext } from '../../context/DoctorContext'
-import { toast } from 'react-toastify'
-import axios from 'axios'
+import { Badge, Button, Card, ErrorState, Field, InlineAlert, Skeleton } from '../../../components/ui.jsx'
 
 const DoctorProfile = () => {
-
-  const {dToken, ProfileData, setProfileData, getProfileData, backendUrl, updateProfile} = useContext(DoctorContext)
+  const {dToken, ProfileData, profileError, setProfileData, getProfileData, updateProfile} = useContext(DoctorContext)
   const {currency} = useContext(AppContext)
 
-const [isEdit, setisEdit] = useState(false)
+  const [isEdit, setisEdit] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState('')
 
-// older doctors may have the address stored as a JSON string
-let addr = ProfileData?.address || {}
-if (typeof addr === 'string') {
-  try { addr = JSON.parse(addr) } catch { addr = { line1: addr } }
-}
+  useEffect(()=>{
+    if (dToken) getProfileData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[dToken])
 
-const handleUpdateProfile = async () =>{
-  try {
-    const updateData = {
-    address: addr,
-    fees: ProfileData.fees,
-    available: ProfileData.available,
-    }
+  if (!ProfileData) {
+    return profileError ? (
+      <ErrorState message={profileError} onRetry={getProfileData} />
+    ) : (
+      <div className='p-4 sm:p-5 flex flex-col sm:flex-row gap-5' aria-busy='true' aria-hidden='true'>
+        <Skeleton className='w-full sm:w-64 h-64 rounded-lg' />
+        <div className='flex-1 space-y-3'><Skeleton className='h-8 w-1/2' /><Skeleton className='h-4 w-1/3' /><Skeleton className='h-24 w-full' /></div>
+      </div>
+    )
+  }
 
-    const result = await updateProfile(updateData);
+  // older doctors may have the address stored as a JSON string
+  let addr = ProfileData.address || {}
+  if (typeof addr === 'string') {
+    try { addr = JSON.parse(addr) } catch { addr = { line1: addr } }
+  }
+
+  const handleUpdateProfile = async () =>{
+    setError('')
+    setSaved('')
+    const fees = Number(ProfileData.fees)
+    if (ProfileData.fees === '' || isNaN(fees) || fees < 0) return setError('Enter a fee of 0 or more.')
+    if (fees > 100000) return setError('The fee is too high.')
+
+    setSaving(true)
+    const result = await updateProfile({ address: addr, fees, available: ProfileData.available })
+    setSaving(false)
     if (result.success) {
-      toast.success(result.message)
-      setisEdit(false);
-      getProfileData()
+      setSaved(result.message || 'Profile updated')
+      setisEdit(false)
     } else {
-          toast.error(result.message)
-        }
-  } catch (error) { 
-    toast.error(error.message)
-    console.log(error.response)
+      setError(result.message || 'Could not save your changes. Please try again.')
+    }
   }
-}
 
-useEffect(()=>{
-  if (dToken) {
-    getProfileData()
-  }
-},[dToken])
+  const cancelEdit = () => { setisEdit(false); setError(''); getProfileData() } // drop unsaved changes
 
-return ProfileData && (
-  <div>
+  return (
+    <div className='p-4 sm:p-5 max-w-4xl'>
+      <div className='flex flex-col sm:flex-row gap-5'>
+        <img className='bg-primary/80 w-full sm:w-64 sm:h-64 object-cover object-top rounded-lg' src={ProfileData.image} alt='' />
 
-    <div className='flex flex-col gap-4 m-5'>
-      
-      <div>
-        <img className='bg-primary/80 w-full sm:max-w-64 rounded-lg' src={ProfileData.image} alt="" />
+        <Card className='flex-1 p-5 sm:p-7 space-y-4'>
+          <InlineAlert tone='success'>{saved}</InlineAlert>
+          <InlineAlert>{error}</InlineAlert>
+
+          <div>
+            <p className='text-2xl sm:text-3xl font-medium text-gray-800'>{ProfileData.name}</p>
+            <p className='mt-1 text-gray-600'>{ProfileData.degree} - {ProfileData.speciality}</p>
+            <div className='mt-2'><Badge>{ProfileData.experience}</Badge></div>
+          </div>
+
+          <div>
+            <p className='text-sm font-medium text-neutral-800'>About</p>
+            <p className='text-sm text-gray-600 max-w-[700px] mt-1'>{ProfileData.about}</p>
+          </div>
+
+          {isEdit ? (
+            <div className='grid sm:grid-cols-2 gap-4'>
+              <Field label={`Appointment fee (${currency})`} type='number' inputMode='numeric' min='0' value={ProfileData.fees} onChange={(e) => setProfileData((prev) => ({...prev, fees: e.target.value}))} />
+              <div className='hidden sm:block' />
+              <Field label='Address line 1' value={addr.line1 || ''} onChange={(e) => setProfileData((prev) => ({...prev, address: {...addr, line1: e.target.value}}))} />
+              <Field label='Address line 2' value={addr.line2 || ''} onChange={(e) => setProfileData((prev) => ({...prev, address: {...addr, line2: e.target.value}}))} />
+            </div>
+          ) : (
+            <dl className='text-sm grid grid-cols-[auto_1fr] gap-x-4 gap-y-2'>
+              <dt className='text-gray-500'>Appointment fee</dt><dd className='text-gray-800'>{currency}{ProfileData.fees}</dd>
+              <dt className='text-gray-500'>Address</dt><dd className='text-gray-800'>{[addr.line1, addr.line2].filter(Boolean).join(', ') || '-'}</dd>
+            </dl>
+          )}
+
+          <label className={`flex items-center gap-2 text-sm ${isEdit ? 'cursor-pointer' : 'opacity-70'}`}>
+            <input type='checkbox' disabled={!isEdit} checked={!!ProfileData.available} onChange={() => setProfileData((prev) => ({...prev, available: !prev.available}))} />
+            Available for new bookings
+          </label>
+
+          <div className='flex gap-2 pt-1'>
+            {isEdit ? (
+              <>
+                <Button loading={saving} onClick={handleUpdateProfile}>{saving ? 'Saving...' : 'Save'}</Button>
+                <Button variant='neutral' disabled={saving} onClick={cancelEdit}>Cancel</Button>
+              </>
+            ) : (
+              <Button variant='outline' onClick={() => { setSaved(''); setisEdit(true) }}>Edit</Button>
+            )}
+          </div>
+        </Card>
       </div>
-
-      <div className='flex-1 border border-stone-100 rounded-lg p-8 py-7 bg-white'>
-        {/* -------Doc Info : name, degree, experience ----- */}
-        <p className='flex items-center gap-2 text-3xl font-medium text-gray-700'>{ProfileData.name}</p>
-        <div className='flex items-center gap-2 mt-1 text-gray-600'>
-          <p>{ProfileData.degree} - {ProfileData.speciality}</p>
-        </div>
-          <button className='py-0.5 px-2 border text-xs rounded-full'>{ProfileData.experience}</button>
-      </div>
-
-      {/* -------- Doc About --------- */}
-       <div>
-        <p className='flex items-center gap-1 text-sm font-medium text-neutral-800 mt-3'>About:</p>
-        <p className='text-sm text-gray-600 max-w-[700px] mt-1'>{ProfileData.about}</p>
-      </div>
-
-      <p className='text-gray-600 font-medium mt-4'>
-        Appointment fee: <span className='text-gray-800'>{currency} {isEdit? <input type="number" onChange={(e) => setProfileData(prev=>({...prev, fees: e.target.value}))} value={ProfileData.fees} /> : ProfileData.fees}</span>
-      </p>
-      <div className='flex gap-2 py-2'>
-       <p>Address:</p>
-       <p className='text-sm'>
-          { isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address: {...addr, line1: e.target.value}}))} value={addr.line1 || ''} /> : addr.line1}
-          <br />
-          { isEdit ? <input type="text" onChange={(e)=> setProfileData(prev=>({...prev, address: {...addr, line2: e.target.value}}))} value={addr.line2 || ''} /> : addr.line2}
-           </p>
-      </div>
-
-      <div className='flex gap-1 pt-2'>  
-        <input onChange={()=> isEdit && setProfileData(prev => ({...prev, available: !prev.available}))} checked={ProfileData.available} type="checkbox"  />
-        <label htmlFor="">Available</label>
-      </div>
-
-      {
-        isEdit
-        ? <button onClick={handleUpdateProfile } className='px-4 py-1 border border-primary text-sm rounded-full mt-5 hover:bg-primary hover:text-white transition-all'>Save</button>
-        : <button onClick={()=> setisEdit(true) } className='px-4 py-1 border border-primary text-sm rounded-full mt-5 hover:bg-primary hover:text-white transition-all'>Edit</button>
-      }
-
-    </div> 
-
-
-  </div>
-)
+    </div>
+  )
 }
 
 export default DoctorProfile

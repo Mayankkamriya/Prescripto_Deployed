@@ -7,6 +7,8 @@ export const AdminContextProvider =({children}) =>{
 
 const [atoken,setAtoken] = useState(localStorage.getItem('aToken')? localStorage.getItem('aToken') :'')
 const [doctors, setDoctors] = useState([])
+const [doctorsLoading, setDoctorsLoading] = useState(true)
+const [doctorsError, setDoctorsError] = useState('')
 const [appointments, setAppointments] = useState([])
 const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
 const [appointmentsLoading, setAppointmentsLoading] = useState(true)
@@ -17,19 +19,20 @@ const [dashData, setdashData] = useState(false)
 const backendUrl = import.meta.env.VITE_BACKEND_URL
 
  const getAllDoctors = async()=>{
+    setDoctorsLoading(true)
     try {
-        const {data} =await axios.post(backendUrl +'/api/admin/all-doctors',{},{
-            // headers: { Authorization: `Bearer ${atoken}`} 
-            headers:{atoken} 
-        })
-        
+        const {data} =await axios.post(backendUrl +'/api/admin/all-doctors',{},{ headers:{atoken} })
+
         if (data.success) {
             setDoctors(data.doctors)
+            setDoctorsError('')
         } else {
-            toast.error(data.message)
-        }    
+            setDoctorsError(data.message || 'Could not load doctors')
+        }
     } catch (error) {
-        toast.error(error.message)
+        setDoctorsError(error.response?.data?.message || error.message)
+    } finally {
+        setDoctorsLoading(false)
     }
   }
 
@@ -39,12 +42,10 @@ const changedAvailability = async (docId)=>{
         if (data.success) {
             toast.success(data.message)
             getAllDoctors()
-        } else{
-            toast.error(data.message)
         }
-
+        return data
     } catch (error) {
-        toast.error(error.message)
+        return { success: false, message: error.response?.data?.message || error.message }
     }
 }
 
@@ -117,7 +118,7 @@ const getDashData =async ()=>{
 
     const value={ 
         atoken,setAtoken,backendUrl,getAllDoctors,
-        doctors, changedAvailability, appointments, appointmentPage, appointmentsLoading, appointmentsError,
+        doctors, doctorsLoading, doctorsError, changedAvailability, appointments, appointmentPage, appointmentsLoading, appointmentsError,
         setAppointments, getAllAppointments, cancelAppointment,
         dashData, getDashData, CompleteAppointment
     }
