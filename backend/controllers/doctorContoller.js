@@ -2,191 +2,176 @@ import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
+import { getPagination, pageInfo, encodeData, releaseSlot } from '../utils/helpers.js'
 
-const changeAvailablity = async (req, res)=>{
+const changeAvailablity = async (req, res) => {
   try {
-    const {docId}= req.body 
+    const { docId } = req.body
     const docData = await doctorModel.findById(docId)
-    
-    await doctorModel.findByIdAndUpdate(docId, {available: !docData.available})
-    res.json({success:true, message: 'Availablity changes'})
+    if (!docData) {
+      return res.json({ success: false, message: 'Doctor not found' })
+    }
 
+    await doctorModel.findByIdAndUpdate(docId, { available: !docData.available })
+    res.json({ success: true, message: 'Availablity changes' })
   } catch (error) {
     console.log(error)
-    res.json({success:false , message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
-const doctorList = async (req, res)=>{
+// public doctors list (all doctors, the website paginates it on screen)
+const doctorList = async (req, res) => {
   try {
-    const doctors = await doctorModel.find({}).limit(15)
-    .select(['-password' , '-email'])
-
-      // Encode the Doctors data
-      const encodedto = `${process.env.ENCODETO}`
-      const encodedDoctors = Buffer.from(JSON.stringify(doctors)).toString(encodedto);
-     
-      res.json({ success: true, data: encodedDoctors });
-
-    // res.json({success:true,doctors})
-
-} catch (error) {
+    const doctors = await doctorModel.find({}).select(['-password', '-email'])
+    res.json({ success: true, data: encodeData(doctors) });
+  } catch (error) {
     console.log(error)
-        res.json({success:false , message:error.message}) 
-  }  
+    res.json({ success: false, message: error.message })
+  }
 }
 
 //API for doctor login
-const loginDoctor = async(req,res)=>{
+const loginDoctor = async (req, res) => {
   try {
-    const {email,password} = req.body
-    const doctor = await doctorModel.findOne({email})
-    
-        if (!doctor) {
-          return res.json({success:false, message:'Doctor not exist'})
-        }
+    const { email, password } = req.body
+    const doctor = await doctorModel.findOne({ email })
+
+    if (!doctor) {
+      return res.json({ success: false, message: 'Doctor not exist' })
+    }
 
     const isMatch = await bcrypt.compare(password, doctor.password)
 
     if (isMatch) {
-      const token = jwt.sign({id:doctor._id},process.env.JWT_SECRET)
-      res.json({success:true, token})
+      const token = jwt.sign({ id: doctor._id }, process.env.JWT_SECRET, { expiresIn: '7d' })
+      res.json({ success: true, token })
     } else {
-      res.json({success:false, message:'Invalid Credentials'})
+      res.json({ success: false, message: 'Invalid Credentials' })
     }
-
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error})
+    res.json({ success: false, message: error.message })
   }
 }
 
-// API to get doctor appointments for doctor pannel
-const appointmentsDoctors = async (req,res) =>{
+// API to get doctor appointments for doctor pannel (paginated)
+const appointmentsDoctors = async (req, res) => {
   try {
-    const {docId} = req.body
+    const { docId } = req.body
+    const { page, limit, skip } = getPagination(req.query, 10)
 
-    if (!docId) {
-      return res.json({ success: false, message: 'Doctor ID is required' });
-    }
-    const appointments = await appointmentModel.find({docId})
-    console.log("Appointments1   :", appointments);
-    res.json(appointments)
-
+    const [appointments, total] = await Promise.all([
+      appointmentModel.find({ docId }).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState'),
+      appointmentModel.countDocuments({ docId })
+    ])
+    res.json({ success: true, appointments, ...pageInfo(total, page, limit) })
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
 //API to mark appointment complete for doctor panel
-const appointmentComplete = async (req, res) =>{
+const appointmentComplete = async (req, res) => {
   try {
-    const {docId,appointmentId }= req.body
+    const { docId, appointmentId } = req.body
     const appointmentData = await appointmentModel.findById(appointmentId)
-    
-    if (appointmentData && appointmentData.docId === docId) {
-         
-      await appointmentModel.findByIdAndUpdate(appointmentId, {isCompleted: true})
-      return res.json({success:true, message:'Appoitnmemnt Completed'})
 
-    } else {
-      return res.json({success:false, message:'Mark Failed'})
+    if (!appointmentData || appointmentData.docId !== docId) {
+      return res.json({ success: false, message: 'Mark Failed' })
     }
-    
+    if (appointmentData.cancelled) {
+      return res.json({ success: false, message: 'Appointment is cancelled' })
+    }
+
+    await appointmentModel.findByIdAndUpdate(appointmentId, { isCompleted: true })
+    return res.json({ success: true, message: 'Appointment Completed' })
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
 //API to cancel appointment for doctor panel
-const appointmentCancel = async (req, res) =>{
+const appointmentCancel = async (req, res) => {
   try {
-    const {docId,appointmentId }= req.body
+    const { docId, appointmentId } = req.body
     const appointmentData = await appointmentModel.findById(appointmentId)
-    
-    if (appointmentData && appointmentData.docId === docId) {
-         
-      await appointmentModel.findByIdAndUpdate(appointmentId, {cancelled: true})
-      return res.json({success:true, message:'Appoitnmemnt Cancelled'})
 
-    } else {
-      return res.json({success:false, message:'Cancellation Failed'})
+    if (!appointmentData || appointmentData.docId !== docId) {
+      return res.json({ success: false, message: 'Cancellation Failed' })
     }
-    
+    if (appointmentData.cancelled || appointmentData.isCompleted) {
+      return res.json({ success: false, message: 'Appointment is already closed' })
+    }
+
+    await appointmentModel.findByIdAndUpdate(appointmentId, { cancelled: true })
+    await releaseSlot(doctorModel, docId, appointmentData.slotDate, appointmentData.slotTime)
+    return res.json({ success: true, message: 'Appointment Cancelled' })
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
 //API to get dashbord data for doctor panel
-const doctorDashboard = async(req,res) => {
+const doctorDashboard = async (req, res) => {
   try {
-    const {docId} = req.body
-    const appointments = await appointmentModel.find({docId})
+    const { docId } = req.body
 
-    let earnings =0
-     appointments.map((item)=>{
-      if (item.isCompleted || item.payment) {
-        earnings += item.amount
+    const [earningsResult, appointments, patients, latest] = await Promise.all([
+      appointmentModel.aggregate([
+        { $match: { docId, $or: [{ isCompleted: true }, { payment: true }] } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
+      appointmentModel.countDocuments({ docId }),
+      appointmentModel.distinct('userId', { docId }),
+      appointmentModel.find({ docId }).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState')
+    ])
+
+    res.json({
+      success: true,
+      dashData: {
+        earnings: earningsResult[0]?.total || 0,
+        appointments,
+        patients: patients.length,
+        latestAppoitnments: latest
       }
-     })
-
-     let patients= []
-     appointments.map((item)=>{
-      if (!patients.includes(item.userId)) {
-        patients.push(item.userId)
-      }
-     })
-
-     const dashData = {
-      earnings,
-      appointments: appointments.length,
-      patients: patients.length,
-      latestAppoitnments: appointments.reverse().slice(0,5)
-     }
-     res.json({success:true, dashData})
-
-
+    })
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
-// API to get doctor profile from Doctor Panel 
-const doctorProfile = async (req,res) =>{
+// API to get doctor profile from Doctor Panel
+const doctorProfile = async (req, res) => {
   try {
-    
-    const {docId} =req.body
+    const { docId } = req.body
     const ProfileData = await doctorModel.findById(docId).select('-password')
 
-    res.json({success:true, ProfileData})
-
+    res.json({ success: true, ProfileData })
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
 // API to get update profile from Doctor Panel
-const updateDoctorProfile = async (req,res) =>{
+const updateDoctorProfile = async (req, res) => {
   try {
-    
-    const {docId, fees, address, available} =req.body
-     await doctorModel.findByIdAndUpdate(docId, {fees, address, available})
+    const { docId, fees, address, available } = req.body
+    await doctorModel.findByIdAndUpdate(docId, { fees, address, available })
 
-    res.json({success:true, message: 'Profile Updated'})
-
+    res.json({ success: true, message: 'Profile Updated' })
   } catch (error) {
     console.log(error)
-    res.json({success:false, message:error.message})
+    res.json({ success: false, message: error.message })
   }
 }
 
 export {changeAvailablity,doctorList, loginDoctor,
-   appointmentsDoctors, appointmentComplete, 
+   appointmentsDoctors, appointmentComplete,
    appointmentCancel, doctorDashboard, doctorProfile,
    updateDoctorProfile }
