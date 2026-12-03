@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import appointmentModel from '../models/appointmentModel.js'
-import { createPayment as createGatewayPayment, getPaymentStatus, getMode } from './paymentService.js'
+import { createPayment as createGatewayPayment, getMode } from './paymentService.js'
+import { settlePayment } from './appointmentService.js'
 
 const getBackendUrl = (req) => {
   const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0]
@@ -13,8 +14,13 @@ const getFrontendUrl = () =>
 const paymentRedirect = (res, status, appointmentId = '') =>
   res.redirect(`${getFrontendUrl()}/PaymentSuccess?status=${status}&appointmentId=${appointmentId}`)
 
-// API to start a payment for an appointment (returns the gateway url)
+const REUSE_WINDOW_MS = 10 * 60 * 1000 // a pending order younger than this is reused, not duplicated
+
+// API to start a payment for an appointment (returns the gateway url).
+// Idempotent: clicking Pay twice (or two tabs) never creates two orders.
 export const createPayment = async (req, res) => {
+  let claimedOrderId = null
+  let claimedAppointmentId = null
   try {
     const { appointmentId, userId } = req.body
     const appointment = await appointmentModel.findById(appointmentId)
@@ -29,9 +35,41 @@ export const createPayment = async (req, res) => {
       return res.json({ success: false, message: 'Appointment is already paid' })
     }
 
-    const orderId = `ORD${Date.now()}${crypto.randomBytes(4).toString('hex')}`
-    const base = getBackendUrl(req)
+    // a payment that was started earlier may already be finished: check before making a new one
+    if (appointment.paymentDetails?.orderId && appointment.paymentDetails.state === 'PENDING') {
+      const settled = await settlePayment(appointment)
+      if (settled?.payment) return res.json({ success: false, message: 'Appointment is already paid' })
+    }
 
+    const orderId = `ORD${Date.now()}${crypto.randomBytes(4).toString('hex')}`
+    const now = Date.now()
+
+    // atomically claim the right to create an order: only succeeds if there is no live pending order
+    const claimed = await appointmentModel.findOneAndUpdate(
+      {
+        _id: appointmentId, payment: false, cancelled: false,
+        $or: [
+          { 'paymentDetails.orderId': { $exists: false } },
+          { 'paymentDetails.state': { $nin: ['INITIATING', 'PENDING'] } },
+          { 'paymentDetails.date': { $lt: now - REUSE_WINDOW_MS } },
+        ],
+      },
+      { paymentDetails: { orderId, amount: appointment.amount, state: 'INITIATING', date: now } },
+      { new: true }
+    )
+
+    if (!claimed) {
+      // somebody else already started the payment: send the user to that same payment page
+      const existing = await appointmentModel.findById(appointmentId)
+      if (existing?.paymentDetails?.redirectUrl && existing.paymentDetails.state === 'PENDING') {
+        return res.json({ success: true, url: existing.paymentDetails.redirectUrl })
+      }
+      return res.json({ success: false, message: 'A payment is already being started, please wait a moment' })
+    }
+    claimedOrderId = orderId
+    claimedAppointmentId = appointmentId
+
+    const base = getBackendUrl(req)
     const { redirectUrl } = await createGatewayPayment({
       orderId,
       amountPaise: Math.round(appointment.amount * 100),
@@ -39,13 +77,21 @@ export const createPayment = async (req, res) => {
       mockCheckoutUrl: `${base}/api/user/mock-checkout?orderId=${orderId}`,
     })
 
-    await appointmentModel.findByIdAndUpdate(appointmentId, {
-      paymentDetails: { orderId, amount: appointment.amount, state: 'PENDING', date: Date.now() },
-    })
+    await appointmentModel.findOneAndUpdate(
+      { _id: appointmentId, 'paymentDetails.orderId': orderId },
+      { 'paymentDetails.state': 'PENDING', 'paymentDetails.redirectUrl': redirectUrl, 'paymentDetails.date': Date.now() }
+    )
 
     res.json({ success: true, url: redirectUrl })
   } catch (error) {
     console.log('create payment error:', error.response?.data || error.message)
+    if (claimedOrderId) {
+      // the gateway did not accept the order: free the claim so the user can retry straight away
+      await appointmentModel.findOneAndUpdate(
+        { _id: claimedAppointmentId, 'paymentDetails.orderId': claimedOrderId },
+        { 'paymentDetails.state': 'FAILED' }
+      ).catch(() => {})
+    }
     res.json({ success: false, message: 'Could not start the payment, please try again' })
   }
 }
@@ -59,28 +105,40 @@ export const paymentCallback = async (req, res) => {
     if (!appointment) return paymentRedirect(res, 'failed')
 
     const appointmentId = String(appointment._id)
-    if (appointment.payment) return paymentRedirect(res, 'success', appointmentId)
+    const settled = await settlePayment(appointment)
 
-    const result = await getPaymentStatus({ orderId, mockState: appointment.paymentDetails.mockState })
-    const amountOk = result.amountPaise === null || result.amountPaise === Math.round(appointment.amount * 100)
-
-    if (result.state === 'COMPLETED' && amountOk) {
-      await appointmentModel.findByIdAndUpdate(appointmentId, {
-        payment: true,
-        'paymentDetails.state': 'COMPLETED',
-        'paymentDetails.transactionId': result.transactionId,
-        'paymentDetails.date': Date.now(),
-      })
-      return paymentRedirect(res, 'success', appointmentId)
-    }
-
-    if (result.state === 'PENDING') return paymentRedirect(res, 'pending', appointmentId)
-
-    await appointmentModel.findByIdAndUpdate(appointmentId, { 'paymentDetails.state': 'FAILED' })
+    if (settled?.payment) return paymentRedirect(res, 'success', appointmentId)
+    if (settled?.paymentDetails?.state === 'PENDING') return paymentRedirect(res, 'pending', appointmentId)
     return paymentRedirect(res, 'failed', appointmentId)
   } catch (error) {
     console.log('payment callback error:', error.response?.data || error.message)
     return paymentRedirect(res, 'failed')
+  }
+}
+
+// PhonePe server-to-server notification. Nothing in the body is trusted: it only tells us WHICH order
+// to re-check, and the real status always comes from the gateway API.
+export const paymentWebhook = async (req, res) => {
+  try {
+    const user = process.env.PHONEPE_WEBHOOK_USER
+    const pass = process.env.PHONEPE_WEBHOOK_PASS
+    if (user && pass) {
+      const expected = crypto.createHash('sha256').update(`${user}:${pass}`).digest('hex')
+      if (String(req.headers.authorization || '').replace(/^SHA256\(|\)$/gi, '') !== expected) {
+        return res.status(401).json({ success: false })
+      }
+    }
+
+    const payload = req.body?.payload || {}
+    const orderId = payload.merchantOrderId || payload.originalMerchantOrderId
+    if (orderId) {
+      const appointment = await appointmentModel.findOne({ 'paymentDetails.orderId': String(orderId) })
+      if (appointment) await settlePayment(appointment)
+    }
+    res.json({ success: true })
+  } catch (error) {
+    console.log('webhook error:', error.message)
+    res.json({ success: true }) // never make the gateway retry forever because of our own error
   }
 }
 

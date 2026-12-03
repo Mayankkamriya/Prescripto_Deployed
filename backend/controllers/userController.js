@@ -5,7 +5,8 @@ import appointmentModel from '../models/appointmentModel.js'
 import { uploadBuffer } from '../config/cloudinary.js'
 import jwt from 'jsonwebtoken';
 import validator from 'validator'
-import { getPagination, pageInfo, encodeData, releaseSlot } from '../utils/helpers.js'
+import { getPagination, pageInfo, encodeData, buildAppointmentFilter, slotToTimestamp } from '../utils/helpers.js'
+import { HOLD_MINUTES, cancelAppointmentAtomic } from '../services/appointmentService.js'
 
 const signToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' })
 
@@ -103,13 +104,19 @@ const updateProfile = async (req, res) => {
     }
 }
 
-// API to book Appointment
+// API to book Appointment.
+// The slot is protected by a unique database index (one active appointment per doctor/date/time), so two
+// people can never hold the same slot. The slot is held for HOLD_MINUTES while the patient pays.
 const bookAppointment = async (req, res) => {
     try {
         const { userId, docId, slotDate, slotTime } = req.body
 
-        if (!docId || !/^\d{1,2}_\d{1,2}_\d{4}$/.test(slotDate || '') || !slotTime) {
+        const slotAt = slotToTimestamp(slotDate, slotTime)
+        if (!docId || isNaN(slotAt)) {
             return res.json({ success: false, message: 'Invalid slot' })
+        }
+        if (slotAt < Date.now() - 5 * 60000 || slotAt > Date.now() + 9 * 86400000) {
+            return res.json({ success: false, message: 'This slot is not open for booking' })
         }
 
         const userData = await userModel.findById(userId).select('-password')
@@ -117,23 +124,17 @@ const bookAppointment = async (req, res) => {
             return res.json({ success: false, message: 'User not found' })
         }
 
-        // reserve the slot atomically, so two people can never book the same slot
-        const slotKey = `slots_booked.${slotDate}`
-        const docData = await doctorModel.findOneAndUpdate(
-            { _id: docId, available: true, [slotKey]: { $ne: slotTime } },
-            { $push: { [slotKey]: slotTime } },
-            { new: true }
-        ).select('-password -slots_booked').lean()
+        const docData = await doctorModel.findById(docId).select('-password -slots_booked').lean()
+        if (!docData) return res.json({ success: false, message: 'Doctor not found' })
+        if (!docData.available) return res.json({ success: false, message: 'Doctor not available' })
 
-        if (!docData) {
-            const doctor = await doctorModel.findById(docId)
-            if (!doctor) return res.json({ success: false, message: 'Doctor not found' })
-            if (!doctor.available) return res.json({ success: false, message: 'Doctor not available' })
-            return res.json({ success: false, message: 'Slot not available' })
-        }
+        // friendly early check (the unique index below is the real guarantee)
+        const taken = await appointmentModel.exists({ docId, slotDate, slotTime, cancelled: false })
+        if (taken) return res.json({ success: false, message: 'Slot not available' })
 
+        let appointment
         try {
-            await new appointmentModel({
+            appointment = await new appointmentModel({
                 userId,
                 docId,
                 userData,
@@ -141,34 +142,43 @@ const bookAppointment = async (req, res) => {
                 amount: docData.fees,
                 slotTime,
                 slotDate,
-                date: Date.now()
+                date: Date.now(),
+                expiresAt: Date.now() + HOLD_MINUTES * 60000,
             }).save()
         } catch (saveError) {
-            await releaseSlot(doctorModel, docId, slotDate, slotTime) // undo the reservation
+            if (saveError.code === 11000) { // lost the race to another booking
+                return res.json({ success: false, message: 'Slot not available' })
+            }
             throw saveError
         }
 
-        res.json({ success: true, message: 'Appointment Booked' })
+        res.json({
+            success: true,
+            message: 'Slot reserved',
+            appointmentId: appointment._id,
+            expiresAt: appointment.expiresAt,
+        })
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
     }
 }
 
-//API to get user appointments for frontend my-appointments page (paginated)
+//API to get user appointments for frontend my-appointments page (paginated, filterable)
 const listAppointment = async (req, res) => {
     try {
         const { userId } = req.body
         const { page, limit, skip } = getPagination(req.query, 5)
+        const filter = buildAppointmentFilter(req.query, { userId })
 
         const [appointments, total] = await Promise.all([
-            appointmentModel.find({ userId })
-                .select('-userData -docData.slots_booked -docData.fees -docData.experience -docData.email -docData.degree -docData.about -paymentDetails.mockState')
+            appointmentModel.find(filter)
+                .select('-userData -docData.slots_booked -docData.fees -docData.experience -docData.email -docData.degree -docData.about -paymentDetails.mockState -paymentDetails.redirectUrl -paymentDetails.orderId -reminderSent')
                 .sort({ date: -1 })
                 .skip(skip)
                 .limit(limit)
                 .lean(),
-            appointmentModel.countDocuments({ userId })
+            appointmentModel.countDocuments(filter)
         ])
 
         res.json({ success: true, data: encodeData(appointments), ...pageInfo(total, page, limit) });
@@ -178,35 +188,23 @@ const listAppointment = async (req, res) => {
     }
 }
 
-// API to cancel appointment
+// API to cancel appointment (a paid appointment is refunded)
 const cancelAppointment = async (req, res) => {
     try {
         const { userId, appointmentId } = req.body
-        const appointmentData = await appointmentModel.findById(appointmentId)
 
-        if (!appointmentData) {
-            return res.json({ success: false, message: 'Appointment not found' })
-        }
-
-        // verify appointment user
-        if (appointmentData.userId !== userId) {
-            return res.json({ success: false, message: 'Unauthorized action' })
-        }
-
-        if (appointmentData.cancelled) {
+        const cancelled = await cancelAppointmentAtomic({ _id: appointmentId, userId }, 'You cancelled this appointment')
+        if (!cancelled) {
+            const existing = await appointmentModel.findById(appointmentId)
+            if (!existing || existing.userId !== userId) return res.json({ success: false, message: 'Appointment not found' })
+            if (existing.isCompleted) return res.json({ success: false, message: 'Appointment is already completed' })
             return res.json({ success: false, message: 'Appointment is already cancelled' })
         }
-        if (appointmentData.isCompleted) {
-            return res.json({ success: false, message: 'Appointment is already completed' })
-        }
 
-        await appointmentModel.findByIdAndUpdate(appointmentId, { cancelled: true })
-
-        // releasing doctor slot
-        const { docId, slotDate, slotTime } = appointmentData
-        await releaseSlot(doctorModel, docId, slotDate, slotTime)
-
-        res.json({ success: true, message: 'Appointment Cancelled' })
+        res.json({
+            success: true,
+            message: cancelled.payment ? 'Appointment cancelled, your payment will be refunded' : 'Appointment Cancelled',
+        })
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })

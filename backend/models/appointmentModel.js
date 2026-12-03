@@ -10,21 +10,49 @@ const appointmentSchema = new mongoose.Schema({
   amount: { type: Number, required: true },
   date: { type: Number, required: true },
   cancelled: { type: Boolean, default: false },
+  cancelReason: { type: String },
   payment: { type: Boolean, default: false },
   isCompleted: { type: Boolean, default: false },
+
+  // the slot is held until this time (ms). If it is still unpaid then, it is cancelled automatically.
+  // appointments created before this feature have no expiresAt and never expire.
+  expiresAt: { type: Number },
+  reminderSent: { type: Boolean, default: false },
 
   // payment details, filled in by the payment gateway flow
   paymentDetails: {
     orderId: { type: String },
     transactionId: { type: String },
     amount: { type: Number },
-    state: { type: String }, // PENDING | COMPLETED | FAILED
+    state: { type: String }, // INITIATING | PENDING | COMPLETED | FAILED
+    redirectUrl: { type: String },
     mockState: { type: String }, // only used by the built-in test gateway
     date: { type: Number },
   },
+
+  // refund of a paid appointment that was cancelled
+  refund: {
+    id: { type: String },
+    state: { type: String }, // PENDING | COMPLETED | FAILED
+    amount: { type: Number },
+    date: { type: Number },
+    error: { type: String },
+  },
 });
 
-const appointmentModel = 
+// The database itself guarantees that one doctor/date/time can only have ONE active appointment.
+// Cancelled appointments are ignored by this index, so a cancelled slot can be booked again.
+appointmentSchema.index(
+  { docId: 1, slotDate: 1, slotTime: 1 },
+  { unique: true, partialFilterExpression: { cancelled: false }, name: 'unique_active_slot' }
+);
+appointmentSchema.index({ userId: 1, date: -1 });
+appointmentSchema.index({ docId: 1, date: -1 });
+appointmentSchema.index({ date: -1 });
+appointmentSchema.index({ slotDate: 1 });
+appointmentSchema.index({ 'paymentDetails.orderId': 1 });
+
+const appointmentModel =
   mongoose.models.appointment || mongoose.model('appointment', appointmentSchema);
 
 export default appointmentModel;

@@ -5,7 +5,8 @@ import doctorModel from "../models/doctorModel.js";
 import jwt from 'jsonwebtoken'
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
-import { getPagination, pageInfo, releaseSlot } from "../utils/helpers.js";
+import { getPagination, pageInfo, buildAppointmentFilter } from "../utils/helpers.js";
+import { cancelAppointmentAtomic } from "../services/appointmentService.js";
 
 export const addDoctor = async (req, res) => {
   try {
@@ -90,7 +91,7 @@ export const loginAdmin = async (req, res) => {
 // API to get all doctors list for admin panel
 export const allDoctors = async (req, res) => {
   try {
-    const doctors = await doctorModel.find({}).select('-password')
+    const doctors = await doctorModel.find({}).select('-password -slots_booked')
     res.json({ success: true, doctors })
   } catch (error) {
     console.error(error);
@@ -103,9 +104,11 @@ export const appointmentsAdmin = async (req, res) => {
   try {
     const { page, limit, skip } = getPagination(req.query, 10)
 
+    const filter = buildAppointmentFilter(req.query)
+
     const [appointments, total] = await Promise.all([
-      appointmentModel.find({}).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState'),
-      appointmentModel.countDocuments({})
+      appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
+      appointmentModel.countDocuments(filter)
     ])
     res.json({ success: true, appointments, ...pageInfo(total, page, limit) })
   } catch (error) {
@@ -114,26 +117,16 @@ export const appointmentsAdmin = async (req, res) => {
   }
 }
 
-// API for appointment cancellation
+// API for appointment cancellation (a paid appointment is refunded)
 export const appointmentcancel = async (req, res) => {
   try {
     const { appointmentId } = req.body
-    const appointmentData = await appointmentModel.findById(appointmentId)
+    const cancelled = await cancelAppointmentAtomic({ _id: appointmentId }, 'The appointment was cancelled by the hospital')
 
-    if (!appointmentData) {
-      return res.json({ success: false, message: "Appointment not found" })
+    if (!cancelled) {
+      return res.json({ success: false, message: "Appointment not found or already closed" })
     }
-    if (appointmentData.cancelled) {
-      return res.json({ success: false, message: "Appointment is already cancelled" })
-    }
-
-    await appointmentModel.findByIdAndUpdate(appointmentId, { cancelled: true })
-
-    // releasing doctor slot
-    const { docId, slotDate, slotTime } = appointmentData
-    await releaseSlot(doctorModel, docId, slotDate, slotTime)
-
-    res.json({ success: true, message: 'Appointment Cancelled' })
+    res.json({ success: true, message: cancelled.payment ? 'Appointment cancelled, payment is being refunded' : 'Appointment Cancelled' })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })
@@ -152,6 +145,9 @@ export const appointmentcomplete = async (req, res) => {
     if (appointmentData.cancelled) {
       return res.json({ success: false, message: "Appointment is cancelled" });
     }
+    if (!appointmentData.payment && appointmentData.expiresAt) {
+      return res.json({ success: false, message: "Appointment is not paid yet" });
+    }
     await appointmentModel.findByIdAndUpdate(appointmentId, { isCompleted: true })
 
     res.json({ success: true, message: 'Appointment complete' })
@@ -168,7 +164,7 @@ export const adminDashboard = async (req, res) => {
       doctorModel.countDocuments({}),
       userModel.countDocuments({}),
       appointmentModel.countDocuments({}),
-      appointmentModel.find({}).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState')
+      appointmentModel.find({}).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState -paymentDetails.redirectUrl')
     ])
 
     res.json({ success: true, dashData: { doctors, appointments, patients, latestAppointments } })

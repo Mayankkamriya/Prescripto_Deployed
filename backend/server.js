@@ -5,6 +5,7 @@ import connectDB from './config/mongodb.js'
 import adminRouter from './routes/adminRoute.js'
 import doctorRouter from './routes/doctorRoute.js'
 import userRouter from './routes/userRoute.js'
+import cronRouter from './routes/cronRoute.js'
 
 const app = express()
 const port = process.env.PORT || 5000
@@ -28,6 +29,7 @@ app.use(async (req, res, next) => {
 app.use('/api/admin', adminRouter)
 app.use('/api/doctor', doctorRouter)
 app.use('/api/user', userRouter)
+app.use('/api/cron', cronRouter)
 
 app.get('/', (req, res) => {
   res.send('API WORKING')

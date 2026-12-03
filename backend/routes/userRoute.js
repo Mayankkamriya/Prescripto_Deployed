@@ -1,24 +1,34 @@
 import express from 'express'
 import { registerUser, loginUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment } from '../controllers/userController.js'
-import { createPayment, paymentCallback, mockCheckout, mockPay } from '../services/paymentHandlers.js'
+import { createPayment, paymentCallback, paymentWebhook, mockCheckout, mockPay } from '../services/paymentHandlers.js'
 import authUser from '../middlewares/authUser.js'
 import upload from '../middlewares/multer.js'
+import validate from '../middlewares/validate.js'
+import rateLimit from '../middlewares/rateLimit.js'
+import maintenance from '../middlewares/maintenance.js'
+import { registerSchema, loginSchema, updateProfileSchema, bookAppointmentSchema, appointmentIdSchema, listQuerySchema } from '../validators/schemas.js'
 
 const userRouter = express.Router()
 
-userRouter.post('/register' ,registerUser)
-userRouter.post('/login' ,loginUser)
+const authLimit = rateLimit({ name: 'user-auth', windowMs: 15 * 60 * 1000, max: 15, message: 'Too many attempts, please try again in 15 minutes' })
+const registerLimit = rateLimit({ name: 'user-register', windowMs: 60 * 60 * 1000, max: 10, message: 'Too many sign-ups from this network, please try again later' })
+const bookLimit = rateLimit({ name: 'book', windowMs: 60 * 60 * 1000, max: 30 })
+const payLimit = rateLimit({ name: 'pay', windowMs: 10 * 60 * 1000, max: 15 })
 
-userRouter.get('/getProfile', authUser ,getProfile)
-userRouter.post('/update-profile', upload.single('image'), authUser, updateProfile)
-userRouter.post('/book-appointment', authUser, bookAppointment)
+userRouter.post('/register', registerLimit, validate(registerSchema), registerUser)
+userRouter.post('/login', authLimit, validate(loginSchema), loginUser)
 
-userRouter.get('/appointments', authUser, listAppointment)
-userRouter.post('/cancel-appointment', authUser, cancelAppointment)
+userRouter.get('/getProfile', authUser, getProfile)
+userRouter.post('/update-profile', upload.single('image'), authUser, validate(updateProfileSchema), updateProfile)
+userRouter.post('/book-appointment', authUser, bookLimit, validate(bookAppointmentSchema), maintenance, bookAppointment)
+
+userRouter.get('/appointments', authUser, validate(listQuerySchema, 'query'), maintenance, listAppointment)
+userRouter.post('/cancel-appointment', authUser, validate(appointmentIdSchema), cancelAppointment)
 
 // payments
-userRouter.post('/create-order', authUser, createPayment)
+userRouter.post('/create-order', authUser, payLimit, validate(appointmentIdSchema), createPayment)
 userRouter.all('/payment-callback', paymentCallback) // gateway redirect, verified server-side
+userRouter.post('/phonepe-webhook', paymentWebhook) // gateway server-to-server notification, verified server-side
 userRouter.get('/mock-checkout', mockCheckout) // test gateway page
 userRouter.get('/mock-pay', mockPay)
 

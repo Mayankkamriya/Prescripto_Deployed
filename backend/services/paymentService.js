@@ -23,10 +23,12 @@ const urls = () =>
     ? {
         token: 'https://api.phonepe.com/apis/identity-manager/v1/oauth/token',
         base: 'https://api.phonepe.com/apis/pg/checkout/v2',
+        payments: 'https://api.phonepe.com/apis/pg/payments/v2',
       }
     : {
         token: 'https://api-preprod.phonepe.com/apis/pg-sandbox/v1/oauth/token',
         base: 'https://api-preprod.phonepe.com/apis/pg-sandbox/checkout/v2',
+        payments: 'https://api-preprod.phonepe.com/apis/pg-sandbox/payments/v2',
       }
 
 // ---- PhonePe OAuth token (cached until it expires) ----
@@ -62,7 +64,7 @@ export const createPayment = async ({ orderId, amountPaise, callbackUrl, mockChe
     {
       merchantOrderId: orderId,
       amount: amountPaise,
-      expireAfter: 1200,
+      expireAfter: 900,
       paymentFlow: {
         type: 'PG_CHECKOUT',
         message: 'Appointment payment',
@@ -94,4 +96,30 @@ export const getPaymentStatus = async ({ orderId, mockState }) => {
     amountPaise: typeof data.amount === 'number' ? data.amount : null,
     transactionId: attempt?.transactionId || data.orderId || orderId,
   }
+}
+
+/**
+ * Refund a paid order (full amount).
+ * Returns { state: 'COMPLETED' | 'PENDING' | 'FAILED' }
+ */
+export const refundPayment = async ({ orderId, refundId, amountPaise }) => {
+  if (getMode() === 'mock') return { state: 'COMPLETED' }
+
+  const token = await getAccessToken()
+  const { data } = await axios.post(
+    `${urls().payments}/refund`,
+    { merchantRefundId: refundId, originalMerchantOrderId: orderId, amount: amountPaise },
+    { headers: { 'Content-Type': 'application/json', Authorization: `O-Bearer ${token}` } }
+  )
+  return { state: data.state || 'PENDING' }
+}
+
+export const getRefundStatus = async ({ refundId }) => {
+  if (getMode() === 'mock') return { state: 'COMPLETED' }
+
+  const token = await getAccessToken()
+  const { data } = await axios.get(`${urls().payments}/refund/${encodeURIComponent(refundId)}/status`, {
+    headers: { 'Content-Type': 'application/json', Authorization: `O-Bearer ${token}` },
+  })
+  return { state: data.state || 'PENDING' }
 }

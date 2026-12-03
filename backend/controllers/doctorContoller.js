@@ -2,7 +2,8 @@ import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
-import { getPagination, pageInfo, encodeData, releaseSlot } from '../utils/helpers.js'
+import { getPagination, pageInfo, encodeData, buildAppointmentFilter, nearbySlotDates } from '../utils/helpers.js'
+import { cancelAppointmentAtomic } from '../services/appointmentService.js'
 
 const changeAvailablity = async (req, res) => {
   try {
@@ -20,10 +21,24 @@ const changeAvailablity = async (req, res) => {
   }
 }
 
-// public doctors list (all doctors, the website paginates it on screen)
+// public doctors list (all doctors, the website paginates it on screen).
+// Each doctor gets `slots_booked` built from the active appointments of the coming days,
+// so the slot picker works without a second copy of the data stored on the doctor.
 const doctorList = async (req, res) => {
   try {
-    const doctors = await doctorModel.find({}).select(['-password', '-email'])
+    const doctors = await doctorModel.find({}).select(['-password', '-email', '-slots_booked']).lean()
+
+    const booked = await appointmentModel.aggregate([
+      { $match: { cancelled: false, slotDate: { $in: nearbySlotDates(-1, 8) } } },
+      { $group: { _id: { docId: '$docId', slotDate: '$slotDate' }, times: { $push: '$slotTime' } } },
+    ])
+    const slotsByDoctor = {}
+    for (const row of booked) {
+      slotsByDoctor[row._id.docId] = slotsByDoctor[row._id.docId] || {}
+      slotsByDoctor[row._id.docId][row._id.slotDate] = row.times
+    }
+    doctors.forEach((doctor) => { doctor.slots_booked = slotsByDoctor[String(doctor._id)] || {} })
+
     res.json({ success: true, data: encodeData(doctors) });
   } catch (error) {
     console.log(error)
@@ -61,9 +76,11 @@ const appointmentsDoctors = async (req, res) => {
     const { docId } = req.body
     const { page, limit, skip } = getPagination(req.query, 10)
 
+    const filter = buildAppointmentFilter(req.query, { docId })
+
     const [appointments, total] = await Promise.all([
-      appointmentModel.find({ docId }).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState'),
-      appointmentModel.countDocuments({ docId })
+      appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
+      appointmentModel.countDocuments(filter)
     ])
     res.json({ success: true, appointments, ...pageInfo(total, page, limit) })
   } catch (error) {
@@ -84,6 +101,9 @@ const appointmentComplete = async (req, res) => {
     if (appointmentData.cancelled) {
       return res.json({ success: false, message: 'Appointment is cancelled' })
     }
+    if (!appointmentData.payment && appointmentData.expiresAt) {
+      return res.json({ success: false, message: 'Appointment is not paid yet' })
+    }
 
     await appointmentModel.findByIdAndUpdate(appointmentId, { isCompleted: true })
     return res.json({ success: true, message: 'Appointment Completed' })
@@ -93,22 +113,16 @@ const appointmentComplete = async (req, res) => {
   }
 }
 
-//API to cancel appointment for doctor panel
+//API to cancel appointment for doctor panel (a paid appointment is refunded)
 const appointmentCancel = async (req, res) => {
   try {
     const { docId, appointmentId } = req.body
-    const appointmentData = await appointmentModel.findById(appointmentId)
+    const cancelled = await cancelAppointmentAtomic({ _id: appointmentId, docId }, 'The doctor cancelled this appointment')
 
-    if (!appointmentData || appointmentData.docId !== docId) {
+    if (!cancelled) {
       return res.json({ success: false, message: 'Cancellation Failed' })
     }
-    if (appointmentData.cancelled || appointmentData.isCompleted) {
-      return res.json({ success: false, message: 'Appointment is already closed' })
-    }
-
-    await appointmentModel.findByIdAndUpdate(appointmentId, { cancelled: true })
-    await releaseSlot(doctorModel, docId, appointmentData.slotDate, appointmentData.slotTime)
-    return res.json({ success: true, message: 'Appointment Cancelled' })
+    return res.json({ success: true, message: cancelled.payment ? 'Appointment Cancelled, payment is being refunded' : 'Appointment Cancelled' })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })
@@ -127,7 +141,7 @@ const doctorDashboard = async (req, res) => {
       ]),
       appointmentModel.countDocuments({ docId }),
       appointmentModel.distinct('userId', { docId }),
-      appointmentModel.find({ docId }).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState')
+      appointmentModel.find({ docId }).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState -paymentDetails.redirectUrl')
     ])
 
     res.json({
