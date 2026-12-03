@@ -1,16 +1,12 @@
-
 import multer from "multer";
 
-// Multer setup
-const storage = multer.diskStorage({
-  destination: (req, file, callback) => {
-    callback(null, './uploads');  // specify the directory for storing images
-  },
-  filename: (req, file, callback) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    callback(null, uniqueSuffix + '-' + file.originalname);  // properly use file object here
+// memory storage: Vercel's filesystem is read-only, files go straight to Cloudinary
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (!file.mimetype.startsWith('image/')) return cb(new Error('Only image files are allowed'))
+    cb(null, true)
   }
 });
-
-const upload = multer({ storage: storage });
 export default upload;

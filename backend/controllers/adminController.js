@@ -1,9 +1,8 @@
 import validator from "validator"
 import bcrypt from "bcrypt"
-import {v2 as cloudinary} from "cloudinary"
+import { uploadBuffer } from "../config/cloudinary.js"
 import doctorModel from "../models/doctorModel.js";
 import jwt from 'jsonwebtoken'
-import fs from 'fs'
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
 
@@ -36,20 +35,11 @@ try {
       return res.json({ success: false, message: "Missing image file" });
     }
 
-    // upload image to cloudianry
- const imageUpload = await cloudinary.uploader.upload(image.path,{resource_type: "image"})
-    // const imageUpload = await cloudinary.uploader.upload(image.path.replace(/\\/g, "/"),{resource_type: "image"})
-
-    const imageUrl = imageUpload.secure_url
-    if( !imageUrl ){
+    // upload image to cloudinary (from memory)
+    const imageUrl = await uploadBuffer(image.buffer)
+    if (!imageUrl) {
       return res.json({success:false, message:"Failed to upload image"})
-      } else{
-
-        fs.unlink(image.path, (err) => {
-          if (err) console.error('Error deleting file:', err);
-        });
-
-      }
+    }
 
   const doctorData = {
     image: imageUrl,
@@ -67,9 +57,6 @@ try {
   
   const newDoctor = new doctorModel(doctorData)
   await newDoctor.save() // save data in DataBase  
-
-    console.log({name, email, password, speciality, degree, experience, about, fees, address },image)
-    console.log('Parsed Address:', JSON.parse(address));
 
     return res.status(201).json({success:true , message: 'Doctor added successfully!' });
   

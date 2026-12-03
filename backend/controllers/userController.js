@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt'
 import userModel from '../models/userModel.js'
 import doctorModel from '../models/doctorModel.js'
 import appointmentModel from '../models/appointmentModel.js'
-import  cloudinary from '../config/cloudinary.js'
+import { uploadBuffer } from '../config/cloudinary.js'
 import jwt from 'jsonwebtoken';
 import axios from 'axios'
 import crypto from 'crypto'
@@ -97,7 +97,6 @@ const getProfile = async (req,res)=>{
 
 // API to update user profile
  const updateProfile = async (req,res)=>{
-  console.log('cloudinary.....',cloudinary);
     try {
         const {userId, name, phone, address, dob, gender } = req.body
         const imageFile = req.file
@@ -108,8 +107,7 @@ const getProfile = async (req,res)=>{
         await userModel.findByIdAndUpdate(userId, {name, phone, address:JSON.parse(address), dob, gender})
   if (imageFile) {
 
-      const imageUploader = await cloudinary.uploader.upload(imageFile.path, {resource_type:'image'})
-      const imageURL = imageUploader.secure_url
+      const imageURL = await uploadBuffer(imageFile.buffer)
 
       await userModel.findByIdAndUpdate(userId,{image:imageURL})
     }
