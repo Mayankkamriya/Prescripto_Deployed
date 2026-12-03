@@ -39,6 +39,7 @@ const MyAppointment = () => {
   }
 
   const slotDateFormat = (slotDate) => {
+    if (typeof slotDate !== 'string' || !slotDate.includes('_')) return '-'
     const dateArray = slotDate.split('_')
     return dateArray[0] + " " + months[Number(dateArray[1])] + " " + dateArray[2]
   }

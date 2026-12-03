@@ -18,6 +18,7 @@ const calculateAge = (dob) =>{
 const months= ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
  const slotDateFormat = (slotDate)=> {
+   if (typeof slotDate !== 'string' || !slotDate.includes('_')) return '-'
    const dateArray = slotDate.split('_')
    return dateArray[0] + " "+ months[Number(dateArray[1])] +" "+ dateArray[2]
  }
