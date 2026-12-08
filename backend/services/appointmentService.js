@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import appointmentModel from '../models/appointmentModel.js'
 import { getPaymentStatus, refundPayment, getRefundStatus } from './paymentService.js'
-import { notifyBookingConfirmed, notifyCancelled, notifyReminder, emailConfigured } from './emailService.js'
+import { notifyBookingConfirmed, notifyCancelled, notifyReminder, notifyPaymentFailed } from './emailService.js'
 import { slotDateString, slotToTimestamp } from '../utils/helpers.js'
 
 export const HOLD_MINUTES = 15 // how long a slot is held while waiting for payment
@@ -100,10 +100,11 @@ export const settlePayment = async (appointment) => {
   const failedState = result.state === 'COMPLETED' ? 'AMOUNT_MISMATCH' : 'FAILED'
   if (failedState === 'AMOUNT_MISMATCH') console.log('payment amount mismatch for order', orderId)
   const failed = await appointmentModel.findOneAndUpdate(
-    { _id: appointment._id, payment: false },
+    { _id: appointment._id, payment: false, 'paymentDetails.state': { $ne: failedState } }, // so the failure email goes out only once
     { 'paymentDetails.state': failedState },
     { new: true }
   )
+  if (failed) await notifyPaymentFailed(failed)
   return failed || appointmentModel.findById(appointment._id) // someone else settled it in the meantime
 }
 
@@ -193,7 +194,6 @@ export const runMaintenance = async ({ force = false } = {}) => {
 
 // Remind patients of confirmed appointments in the next ~30 hours (each appointment only once).
 export const sendReminders = async () => {
-  if (!emailConfigured()) return 0
   const now = Date.now()
   const candidates = await appointmentModel.find({
     cancelled: false, isCompleted: false, reminderSent: { $ne: true },

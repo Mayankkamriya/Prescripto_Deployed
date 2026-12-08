@@ -88,12 +88,51 @@ export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional(),
   status: z.enum(['', 'upcoming', 'completed', 'cancelled', 'paid', 'unpaid']).optional(),
   search: z.string().max(60).optional(),
+  hospitalId: z.string().regex(/^[a-f\d]{24}$/i, 'Hospital is invalid').optional(),
 })
 
-export const analyticsQuerySchema = z.object({ days: z.coerce.number().int().min(7).max(90).optional() })
+export const analyticsQuerySchema = z.object({ days: z.coerce.number().int().min(7).max(90).optional(), hospitalId: z.string().regex(/^[a-f\d]{24}$/i, 'Hospital is invalid').optional() })
 
 export const rescheduleSchema = z.object({
   appointmentId: objectId('Appointment'),
   slotDate: z.string({ required_error: 'Slot date is required' }).regex(/^\d{1,2}_\d{1,2}_\d{4}$/, 'Slot date is invalid'),
   slotTime: z.string({ required_error: 'Slot time is required' }).trim().min(3, 'Slot time is invalid').max(15, 'Slot time is invalid'),
+})
+
+// ---- hospitals and email ----
+const optionalEmail = z.union([z.literal(''), email]).optional()
+
+export const createHospitalSchema = z.object({
+  name: text('Hospital name', 2, 80),
+  adminEmail: email,
+  adminPassword: newPassword(8),
+})
+
+export const updateHospitalSchema = z.object({
+  hospitalId: objectId('Hospital'),
+  name: text('Hospital name', 2, 80).optional(),
+  adminEmail: email.optional(),
+  adminPassword: newPassword(8).optional().or(z.literal('')),
+  active: z.boolean({ invalid_type_error: 'Active must be true or false' }).optional(),
+})
+
+export const hospitalQuerySchema = z.object({ hospitalId: objectId('Hospital').optional() })
+
+export const emailSettingsSchema = z.object({
+  hospitalId: objectId('Hospital').optional(),
+  enabled: z.boolean({ required_error: 'Choose whether email is on', invalid_type_error: 'Choose whether email is on' }),
+  fromEmail: email,
+  fromName: z.string().trim().max(60, 'Sender name must be at most 60 characters').optional(),
+  notifyEmail: optionalEmail,
+  appPassword: z.string().max(40, 'The app password is too long').optional(),
+})
+
+export const testEmailSchema = z.object({ hospitalId: objectId('Hospital').optional(), to: optionalEmail })
+
+export const sendEmailSchema = z.object({
+  appointmentId: objectId('Appointment').optional(),
+  hospitalId: objectId('Hospital').optional(),
+  to: email,
+  subject: text('Subject', 3, 120),
+  message: text('Message', 1, 3000),
 })

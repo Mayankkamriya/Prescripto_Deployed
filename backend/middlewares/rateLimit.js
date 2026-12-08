@@ -23,6 +23,26 @@ const hit = async (key, windowEnd) =>
     { upsert: true, new: true }
   )
 
+// Count one use of a named quota (for example one hospital's emails today). Returns { allowed, count, max }.
+// Unlike the middleware this is for limits that are not per IP address. Fails open if the database fails.
+export const consumeQuota = async (name, windowMs, max, amount = 1) => {
+  try {
+    const windowStart = Math.floor(Date.now() / windowMs) * windowMs
+    const key = `${name}:${windowStart}`
+    let doc
+    try {
+      doc = await limitModel.findOneAndUpdate({ key }, { $inc: { count: amount }, $setOnInsert: { expireAt: new Date(windowStart + windowMs) } }, { upsert: true, new: true })
+    } catch (error) {
+      if (error.code !== 11000) throw error
+      doc = await limitModel.findOneAndUpdate({ key }, { $inc: { count: amount } }, { new: true })
+    }
+    return { allowed: doc.count <= max, count: doc.count, max }
+  } catch (error) {
+    console.log('quota check failed (allowing):', error.message)
+    return { allowed: true, count: 0, max }
+  }
+}
+
 const rateLimit = ({ name, windowMs, max, message }) => async (req, res, next) => {
   try {
     const windowStart = Math.floor(Date.now() / windowMs) * windowMs

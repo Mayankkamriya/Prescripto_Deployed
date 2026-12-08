@@ -1,10 +1,11 @@
 import express from 'express'
 import { doctorList, loginDoctor, appointmentsDoctors, appointmentComplete, appointmentCancel, doctorDashboard, doctorProfile, updateDoctorProfile } from '../controllers/doctorContoller.js'
+import { sendEmailAsDoctor } from '../controllers/hospitalController.js'
 import authDoctor from '../middlewares/authDoctor.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'
 import maintenance from '../middlewares/maintenance.js'
-import { loginSchema, appointmentIdSchema, doctorUpdateProfileSchema, listQuerySchema } from '../validators/schemas.js'
+import { loginSchema, appointmentIdSchema, doctorUpdateProfileSchema, listQuerySchema, sendEmailSchema } from '../validators/schemas.js'
 
 const doctorRouter = express.Router()
 
@@ -18,5 +19,8 @@ doctorRouter.post('/cancel-appointment', authDoctor, validate(appointmentIdSchem
 doctorRouter.get('/dashboard', authDoctor, doctorDashboard)
 doctorRouter.get('/profile', authDoctor, doctorProfile)
 doctorRouter.post('/update-profile', authDoctor, validate(doctorUpdateProfileSchema), updateDoctorProfile)
+
+const sendLimit = rateLimit({ name: 'doctor-email-send', windowMs: 10 * 60 * 1000, max: 15, message: 'You are sending emails too fast, please wait a few minutes' })
+doctorRouter.post('/send-email', authDoctor, sendLimit, validate(sendEmailSchema), sendEmailAsDoctor)
 
 export default doctorRouter
