@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 const appointmentSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   docId: { type: String, required: true },
-  hospitalId: { type: String }, // copied from the doctor when the appointment is booked
   slotDate: { type: String, required: true },
   slotTime: { type: String, required: true },
   userData: { type: Object, required: true },
@@ -60,7 +59,6 @@ appointmentSchema.index(
 appointmentSchema.index({ userId: 1, date: -1 });
 appointmentSchema.index({ docId: 1, date: -1 });
 appointmentSchema.index({ date: -1 });
-appointmentSchema.index({ hospitalId: 1, date: -1 });
 appointmentSchema.index({ slotDate: 1 });
 appointmentSchema.index({ 'paymentDetails.orderId': 1 });
 

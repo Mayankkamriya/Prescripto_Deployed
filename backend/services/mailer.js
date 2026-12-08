@@ -1,14 +1,10 @@
 import crypto from 'crypto'
 import nodemailer from 'nodemailer'
-import mongoose from 'mongoose'
-import hospitalModel from '../models/hospitalModel.js'
+import siteSettingsModel from '../models/siteSettingsModel.js'
 
 /*
- * Chooses the mail account for an email.
- *  - A hospital with Gmail settings (address + 16 letter app password, saved by its admin) sends from its own account.
- *  - A hospital WITHOUT settings sends nothing (its patients never get mail from another hospital's address).
- *  - Records that belong to no hospital (older data) use the platform SMTP from the environment, if there is one.
- *
+ * Chooses the mail account for an email: the Gmail address + 16 letter app password saved by the admin under
+ * Email settings, or (if none is saved) the SMTP_* variables from the environment.
  * The app password is encrypted at rest with AES-256-GCM. The key is EMAIL_SECRET (recommended), otherwise JWT_SECRET.
  */
 
@@ -34,11 +30,11 @@ export const decryptSecret = (stored) => {
 
 // Gmail SMTP. The host/port can be changed with env vars (used by the automated tests, never needed in production).
 const gmailTransport = (user, pass) => {
-  const port = Number(process.env.HOSPITAL_SMTP_PORT) || 465
+  const port = Number(process.env.GMAIL_SMTP_PORT) || 465
   return nodemailer.createTransport({
-    host: process.env.HOSPITAL_SMTP_HOST || 'smtp.gmail.com',
+    host: process.env.GMAIL_SMTP_HOST || 'smtp.gmail.com',
     port,
-    secure: process.env.HOSPITAL_SMTP_SECURE ? process.env.HOSPITAL_SMTP_SECURE === 'true' : port === 465,
+    secure: process.env.GMAIL_SMTP_SECURE ? process.env.GMAIL_SMTP_SECURE === 'true' : port === 465,
     auth: { user, pass },
     connectionTimeout: 8000,
     greetingTimeout: 8000,
@@ -64,12 +60,12 @@ export const verifyGmail = async (user, appPassword) => {
   }
 }
 
-// ---- platform (environment) SMTP, for records that belong to no hospital ----
+// ---- platform (environment) SMTP, used only when no Gmail account was saved in Email settings ----
 let platformTransport = null
 let warned = false
 const platformMailer = () => {
   if (!process.env.SMTP_HOST) {
-    if (!warned) { console.log('Platform email is not configured (SMTP_HOST missing)'); warned = true }
+    if (!warned) { console.log('Email is not configured: set it up under Email settings in the admin panel'); warned = true }
     return null
   }
   if (!platformTransport) {
@@ -80,38 +76,26 @@ const platformMailer = () => {
       connectionTimeout: 8000, socketTimeout: 8000,
     })
   }
-  return { transport: platformTransport, from: process.env.MAIL_FROM || process.env.SMTP_USER, brand: 'Prescripto', notifyEmail: null, hospitalId: null }
+  return { transport: platformTransport, from: process.env.MAIL_FROM || process.env.SMTP_USER, brand: 'Prescripto', notifyEmail: null }
 }
 
-// ---- per hospital mailer, cached for a minute so a burst of emails reads the database once ----
-const cache = new Map() // hospitalId -> { at, value }
+// ---- the site mailer, cached for a minute so a burst of emails reads the database once ----
+let cache = null // { at, value }
 const transports = new Map() // `${user}:${updatedAt}` -> transport
 
-export const invalidateMailer = (hospitalId) => cache.delete(String(hospitalId))
-
-const isId = (id) => /^[a-f\d]{24}$/i.test(String(id || '')) && mongoose.isValidObjectId(id)
+export const invalidateMailer = () => { cache = null }
 
 /*
- * Returns { transport, from, brand, notifyEmail, hospitalId } or null when this hospital cannot send mail.
- * `reason` (second result) says why, for the logs and for the message shown to the admin.
+ * Returns { mailer, reason }. mailer = { transport, from, brand, notifyEmail } or null when nothing can be sent.
+ * `reason` says why, for the logs and for the message shown to the admin.
  */
-export const getMailer = async (hospitalId) => {
-  if (!hospitalId) {
-    const m = platformMailer()
-    return { mailer: m, reason: m ? null : 'Email is not set up' }
-  }
-  const key = String(hospitalId)
-  const hit = cache.get(key)
-  if (hit && Date.now() - hit.at < 60000) return hit.value
+export const getMailer = async () => {
+  if (cache && Date.now() - cache.at < 60000) return cache.value
 
+  const site = await siteSettingsModel.findOne({ key: 'site' }).lean()
+  const s = site?.emailSettings
   let value
-  const hospital = isId(key) ? await hospitalModel.findById(key).lean() : null
-  const s = hospital?.emailSettings
-  if (!hospital) {
-    value = { mailer: null, reason: 'Hospital not found' }
-  } else if (!s?.enabled || !s.fromEmail || !s.appPasswordEnc) {
-    value = { mailer: null, reason: 'Email is not set up for this hospital. The hospital admin can add the Gmail details under Email settings.' }
-  } else {
+  if (s?.enabled && s.fromEmail && s.appPasswordEnc) {
     const pass = decryptSecret(s.appPasswordEnc)
     if (!pass) {
       value = { mailer: null, reason: 'The saved Gmail app password cannot be read. Please enter it again in Email settings.' }
@@ -121,15 +105,17 @@ export const getMailer = async (hospitalId) => {
       value = {
         mailer: {
           transport: transports.get(tKey),
-          from: `"${(s.fromName || hospital.name).replace(/["\r\n]/g, '')}" <${s.fromEmail}>`,
-          brand: hospital.name,
+          from: `"${(s.fromName || 'Prescripto').replace(/["\r\n]/g, '')}" <${s.fromEmail}>`,
+          brand: s.fromName || 'Prescripto',
           notifyEmail: s.notifyEmail || null,
-          hospitalId: key,
         },
         reason: null,
       }
     }
+  } else {
+    const m = platformMailer()
+    value = { mailer: m, reason: m ? null : 'Email is not set up. Add the Gmail details under Email settings.' }
   }
-  cache.set(key, { at: Date.now(), value })
+  cache = { at: Date.now(), value }
   return value
 }

@@ -5,7 +5,6 @@ import appointmentModel from '../models/appointmentModel.js'
 import { getPagination, pageInfo, encodeData, buildAppointmentFilter, nearbySlotDates } from '../utils/helpers.js'
 import { cancelAppointmentAtomic } from '../services/appointmentService.js'
 import { withDetails } from '../services/appointmentView.js'
-import hospitalModel from '../models/hospitalModel.js'
 
 const changeAvailablity = async (req, res) => {
   try {
@@ -28,12 +27,7 @@ const changeAvailablity = async (req, res) => {
 // so the slot picker works without a second copy of the data stored on the doctor.
 const doctorList = async (req, res) => {
   try {
-    // doctors of a hospital that was switched off are not shown to patients
-    const hospitals = await hospitalModel.find({}).select('name active').lean()
-    const inactive = hospitals.filter((h) => !h.active).map((h) => String(h._id))
-    const hospitalNames = new Map(hospitals.map((h) => [String(h._id), h.name]))
-    const doctors = await doctorModel.find(inactive.length ? { hospitalId: { $nin: inactive } } : {}).select(['-password', '-email', '-slots_booked']).lean()
-    doctors.forEach((doctor) => { doctor.hospitalName = hospitalNames.get(String(doctor.hospitalId)) || '' })
+    const doctors = await doctorModel.find({}).select(['-password', '-email', '-slots_booked']).lean()
 
     const booked = await appointmentModel.aggregate([
       { $match: { cancelled: false, slotDate: { $in: nearbySlotDates(-1, 8) } } },

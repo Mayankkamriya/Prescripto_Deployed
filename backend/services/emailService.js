@@ -4,9 +4,9 @@ import emailLogModel from '../models/emailLogModel.js'
 
 /*
  * Email notifications and manual emails.
- * Every hospital sends from its own Gmail account (see services/mailer.js). A failing email never breaks a
- * booking or payment: the problem is logged (visible to the hospital admin) and the flow carries on.
- * Each hospital has a daily cap so a bug or abuse can never burn through Gmail's own sending limit.
+ * Emails are sent from the Gmail account saved under Email settings (see services/mailer.js). A failing email never breaks a
+ * booking or payment: the problem is logged (visible to the admin) and the flow carries on.
+ * There is a daily cap so a bug or abuse can never burn through Gmail's own sending limit.
  */
 
 const DAILY_LIMIT = () => Number(process.env.EMAIL_DAILY_LIMIT) || 400 // Gmail allows about 500 a day
@@ -22,19 +22,19 @@ const log = (entry) => emailLogModel.create(entry).catch(() => {})
  *   ok      - the mail server accepted the message
  *   skipped - nothing was sent on purpose (no email settings, bad address, daily cap) - `error` says why
  */
-export const sendEmail = async ({ to, subject, html, hospitalId = null, kind = 'system', by = 'system', appointmentId, replyTo }) => {
+export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'system', appointmentId, replyTo }) => {
   const recipient = String(to || '').trim()
-  const base = { hospitalId: hospitalId ? String(hospitalId) : undefined, appointmentId: appointmentId ? String(appointmentId) : undefined, to: recipient, subject: oneLine(subject), kind, by }
+  const base = { appointmentId: appointmentId ? String(appointmentId) : undefined, to: recipient, subject: oneLine(subject), kind, by }
 
   if (!looksLikeEmail(recipient)) return { ok: false, skipped: true, error: 'No valid email address' } // nothing worth logging
 
-  const { mailer, reason } = await getMailer(hospitalId)
+  const { mailer, reason } = await getMailer()
   if (!mailer) {
     await log({ ...base, status: 'skipped', error: reason })
     return { ok: false, skipped: true, error: reason }
   }
 
-  const quota = await consumeQuota(`email-day:${hospitalId || 'platform'}`, 24 * 3600 * 1000, DAILY_LIMIT())
+  const quota = await consumeQuota('email-day:site', 24 * 3600 * 1000, DAILY_LIMIT())
   if (!quota.allowed) {
     const error = `Daily email limit reached (${quota.max} a day). Emails will work again tomorrow.`
     await log({ ...base, status: 'skipped', error })
@@ -64,13 +64,11 @@ const details = (a) =>
   `<p><b>Doctor:</b> ${esc(a.docData?.name)}<br><b>Patient:</b> ${esc(a.userData?.name)}<br>
    <b>When:</b> ${esc(slotText(a))}<br><b>Fees:</b> ₹${esc(a.amount)}</p>`
 
-const hid = (a) => a.hospitalId || null
-const send = (a, to, subject, kind, html) => sendEmail({ to, subject, html, hospitalId: hid(a), kind, appointmentId: a._id })
+const send = (a, to, subject, kind, html) => sendEmail({ to, subject, html, kind, appointmentId: a._id })
 
-// the hospital's own inbox (optional setting) also gets a copy of what matters
-const copyToHospital = async (a, subject, kind, html) => {
-  if (!hid(a)) return
-  const { mailer } = await getMailer(hid(a))
+// the optional notify inbox (Email settings) also gets a copy of what matters
+const copyToSite = async (a, subject, kind, html) => {
+  const { mailer } = await getMailer()
   if (mailer?.notifyEmail) await send(a, mailer.notifyEmail, subject, kind, html)
 }
 
@@ -80,12 +78,12 @@ export const notifyBookingReserved = async (a) => {
   return send(a, a.userData?.email, 'Complete your payment to confirm the appointment', 'booking', html)
 }
 
-// payment received: receipt for the patient, news for the doctor and the hospital
+// payment received: receipt for the patient, news for the doctor and the notify inbox
 export const notifyBookingConfirmed = async (a) => {
   await send(a, a.userData?.email, 'Appointment confirmed', 'payment', layout('Appointment confirmed', `<p>Your payment of ₹${esc(a.amount)} was received and your appointment is confirmed.</p>${details(a)}<p>Your invoice is available in My Appointments.</p>`))
   const forStaff = layout('New appointment', `<p>A new paid appointment has been booked.</p>${details(a)}`)
   await send(a, a.docData?.email, 'New appointment booked', 'booking', forStaff)
-  await copyToHospital(a, 'New paid appointment', 'booking', forStaff)
+  await copyToSite(a, 'New paid appointment', 'booking', forStaff)
 }
 
 export const notifyPaymentFailed = async (a) =>
@@ -113,9 +111,9 @@ export const notifyReminder = async (a) => {
 // ---- email typed by an admin or doctor ----
 const paragraphs = (message) => String(message).split(/\n{2,}/).map((p) => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
 
-export const sendCustomEmail = async ({ hospitalId, by, appointmentId, to, subject, message, replyTo, senderName }) => {
+export const sendCustomEmail = async ({ by, appointmentId, to, subject, message, replyTo, senderName }) => {
   const result = await sendEmail({
-    to, subject, hospitalId, kind: 'manual', by, appointmentId, replyTo,
+    to, subject, kind: 'manual', by, appointmentId, replyTo,
     html: layout(oneLine(subject), `${paragraphs(message)}${senderName ? `<p style="color:#6b7280;font-size:13px">Sent by ${esc(senderName)}</p>` : ''}`),
   })
   if (result.ok) return { success: true, message: `Email sent to ${to}` }

@@ -23,7 +23,7 @@ const hit = async (key, windowEnd) =>
     { upsert: true, new: true }
   )
 
-// Count one use of a named quota (for example one hospital's emails today). Returns { allowed, count, max }.
+// Count one use of a named quota (for example the emails sent today). Returns { allowed, count, max }.
 // Unlike the middleware this is for limits that are not per IP address. Fails open if the database fails.
 export const consumeQuota = async (name, windowMs, max, amount = 1) => {
   try {

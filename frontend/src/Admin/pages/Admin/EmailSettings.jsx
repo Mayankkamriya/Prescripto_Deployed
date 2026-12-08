@@ -1,17 +1,14 @@
 import { useContext, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
 import { AdminContext } from '../../context/AdminContext'
 import { Badge, Button, Card, ErrorState, Field, InlineAlert, Skeleton } from '../../../components/ui.jsx'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const letters = (s) => s.replace(/\s+/g, '')
 
-// Where a hospital enters the Gmail address and the 16 letter app password it sends email from.
-// A hospital admin edits their own; the super admin opens one from the Hospitals page.
+// Where the admin enters the Gmail address and the 16 letter app password it sends email from.
+// One Gmail account for the whole site.
 const EmailSettings = () => {
-  const { atoken, isSuper, apiCall } = useContext(AdminContext)
-  const { hospitalId } = useParams()
-  const query = isSuper ? { hospitalId } : {}
+  const { atoken, apiCall } = useContext(AdminContext)
 
   const [settings, setSettings] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -29,15 +26,12 @@ const EmailSettings = () => {
   }
   const load = async () => {
     setLoadError('')
-    const data = await apiCall('get', '/api/admin/email-settings', { params: query })
+    const data = await apiCall('get', '/api/admin/email-settings')
     if (data.success) apply(data.settings)
     else setLoadError(data.message || 'Could not load the email settings')
   }
-  useEffect(() => { if (atoken && (!isSuper || hospitalId)) load() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [atoken, hospitalId])
+  useEffect(() => { if (atoken) load() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [atoken])
 
-  if (isSuper && !hospitalId) {
-    return <div className='p-4 sm:p-5 max-w-xl'><InlineAlert tone='info'>Open a hospital from the <Link to='/hospitals' className='underline'>Hospitals</Link> page and choose Email settings.</InlineAlert></div>
-  }
 
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: '' })); setSuccess(''); setTestResult(null) }
 
@@ -51,7 +45,7 @@ const EmailSettings = () => {
     setErrors(found); setFormError(''); setSuccess('')
     if (Object.keys(found).length) return
     setSaving(true)
-    const data = await apiCall('post', '/api/admin/email-settings', { data: { ...query, enabled: form.enabled, fromEmail: form.fromEmail.trim(), fromName: form.fromName.trim(), notifyEmail: form.notifyEmail.trim(), appPassword: form.appPassword ? letters(form.appPassword) : undefined } })
+    const data = await apiCall('post', '/api/admin/email-settings', { data: { enabled: form.enabled, fromEmail: form.fromEmail.trim(), fromName: form.fromName.trim(), notifyEmail: form.notifyEmail.trim(), appPassword: form.appPassword ? letters(form.appPassword) : undefined } })
     setSaving(false)
     if (data.success) { apply(data.settings); setSuccess(data.message) }
     else setFormError(data.message || 'Could not save the settings')
@@ -59,7 +53,7 @@ const EmailSettings = () => {
 
   const sendTest = async () => {
     setTesting(true); setTestResult(null); setFormError(''); setSuccess('')
-    const data = await apiCall('post', '/api/admin/email-settings/test', { data: { ...query } })
+    const data = await apiCall('post', '/api/admin/email-settings/test', { data: {} })
     setTesting(false)
     setTestResult(data)
     load()
@@ -69,7 +63,7 @@ const EmailSettings = () => {
 
   return (
     <div className='p-4 sm:p-5 w-full max-w-3xl'>
-      <h1 className='text-lg font-medium'>Email settings{settings ? ` - ${settings.hospitalName}` : ''}</h1>
+      <h1 className='text-lg font-medium'>Email settings</h1>
       <p className='text-sm text-gray-500 mt-1'>Booking, payment, cancellation and reminder emails, and emails you write yourself, are sent from the Gmail account you enter here.</p>
 
       {!settings && !loadError ? (
@@ -84,14 +78,14 @@ const EmailSettings = () => {
 
             <label className='flex items-center gap-3 text-sm text-gray-700'>
               <input type='checkbox' checked={form.enabled} onChange={(e) => { setForm((f) => ({ ...f, enabled: e.target.checked })); setSuccess('') }} className='w-4 h-4' />
-              Send emails for this hospital
+              Send emails from this website
             </label>
 
             <div className='grid md:grid-cols-2 gap-4'>
               <Field label='Gmail address (sends the emails)' type='email' value={form.fromEmail} onChange={set('fromEmail')} error={errors.fromEmail} autoComplete='off' />
               <Field label='Gmail app password (16 letters)' type='password' value={form.appPassword} onChange={set('appPassword')} error={errors.appPassword} autoComplete='new-password' placeholder={settings.passwordSet ? 'Saved. Type a new one only to change it' : 'abcd efgh ijkl mnop'} hint={settings.passwordSet ? 'A password is saved and stored encrypted.' : 'Not your normal Gmail password, see the steps below.'} />
-              <Field label='Sender name (optional)' value={form.fromName} onChange={set('fromName')} maxLength={60} hint={`Shown to patients. Leave empty to use the hospital name.`} />
-              <Field label='Send a copy of new bookings to (optional)' type='email' value={form.notifyEmail} onChange={set('notifyEmail')} error={errors.notifyEmail} autoComplete='off' hint='For example the hospital reception.' />
+              <Field label='Sender name (optional)' value={form.fromName} onChange={set('fromName')} maxLength={60} hint='Shown to patients. Leave empty to use Prescripto.' />
+              <Field label='Send a copy of paid bookings to (optional)' type='email' value={form.notifyEmail} onChange={set('notifyEmail')} error={errors.notifyEmail} autoComplete='off' hint='For example the reception desk.' />
             </div>
 
             <div className='flex flex-wrap gap-2'>
@@ -107,7 +101,7 @@ const EmailSettings = () => {
             <ol className='list-decimal ml-5 mt-2 space-y-1'>
               <li>Open your Google account and turn on <b>2-Step Verification</b> (Security page).</li>
               <li>Go to <a className='text-primary underline' href='https://myaccount.google.com/apppasswords' target='_blank' rel='noreferrer'>myaccount.google.com/apppasswords</a>.</li>
-              <li>Type any name, for example the hospital name, and press Create.</li>
+              <li>Type any name, for example Prescripto, and press Create.</li>
               <li>Copy the 16 letters Google shows (spaces do not matter) and paste them above.</li>
             </ol>
           </Card>

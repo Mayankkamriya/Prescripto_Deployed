@@ -11,8 +11,6 @@ const doctorSchema = new mongoose.Schema(
     experience: { type: String, required: true },
     about: { type: String, required: true },
     available: { type: Boolean, default:true },
-    // the hospital this doctor works for (older doctors have none and belong to the platform itself)
-    hospitalId: { type: String, index: true },
     fees: { type: Number, required: true },
     
     // address: { line1: { type: Object, required: true }, line2: { type: Object, required: true }},

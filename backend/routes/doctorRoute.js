@@ -1,6 +1,6 @@
 import express from 'express'
 import { doctorList, loginDoctor, appointmentsDoctors, appointmentComplete, appointmentCancel, doctorDashboard, doctorProfile, updateDoctorProfile } from '../controllers/doctorContoller.js'
-import { sendEmailAsDoctor } from '../controllers/hospitalController.js'
+import { sendEmailAsDoctor } from '../controllers/emailController.js'
 import authDoctor from '../middlewares/authDoctor.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'

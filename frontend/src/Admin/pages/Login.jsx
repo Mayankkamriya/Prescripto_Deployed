@@ -15,7 +15,7 @@ const Login = () => {
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const {saveSession, backendUrl} = useContext(AdminContext)
+  const {setAtoken, backendUrl} = useContext(AdminContext)
   const {setDToken} = useContext(DoctorContext)
 
   const switchTo = (next) => { setState(next); setErrors({}); setFormError('') }
@@ -40,7 +40,8 @@ const Login = () => {
       if (state === 'Admin') {
         const {data} = await axios.post(backendUrl + '/api/admin/loginAdmin', { email: email.trim(), password: Password })
         if (data && data.success) {
-          saveSession(data)
+          localStorage.setItem('aToken',data.token)
+          setAtoken(data.token)
           navigate('/admin-dashbord')
           return
         }

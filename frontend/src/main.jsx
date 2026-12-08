@@ -20,7 +20,7 @@ axios.interceptors.response.use(
     if (error.response?.status === 401) {
       const h = error.config?.headers || {}
       if (h.token) localStorage.removeItem('token')
-      if (h.atoken) ['aToken', 'aRole', 'aHospital'].forEach((k) => localStorage.removeItem(k))
+      if (h.atoken) localStorage.removeItem('aToken')
       if (h.dtoken) localStorage.removeItem('dToken')
       if (h.token || h.atoken || h.dtoken) window.location.href = '/'
     }

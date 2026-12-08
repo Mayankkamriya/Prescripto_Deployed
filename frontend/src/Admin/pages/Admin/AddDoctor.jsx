@@ -33,10 +33,7 @@ const validate = (v, image) => {
 const selectClass = 'mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200'
 
 const AddDoctor = () => {
-  const {backendUrl, atoken, isSuper, apiCall} = useContext(AdminContext)
-  const [hospitals, setHospitals] = useState([])
-  const [hospitalId, setHospitalId] = useState('')
-  useEffect(() => { if (atoken && isSuper) apiCall('get', '/api/admin/hospitals').then((d) => { if (d.success) setHospitals(d.hospitals) }) /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [atoken, isSuper])
+  const {backendUrl, atoken} = useContext(AdminContext)
   const [image, setImage] = useState(null)
   const [v, setV] = useState(empty)
   const [errors, setErrors] = useState({})
@@ -62,7 +59,6 @@ const AddDoctor = () => {
     try {
       const formData = new FormData()
       formData.append('Image', image)
-      if (isSuper && hospitalId) formData.append('hospitalId', hospitalId)
       formData.append('name', v.name.trim())
       formData.append('email', v.email.trim())
       formData.append('password', v.password)
@@ -110,15 +106,6 @@ const AddDoctor = () => {
         </div>
 
         <div className='grid md:grid-cols-2 gap-x-8 gap-y-4 text-gray-600'>
-          {isSuper && (
-            <div className='md:col-span-2'>
-              <label htmlFor='hospital' className='block text-sm font-medium text-zinc-700'>Hospital</label>
-              <select id='hospital' value={hospitalId} onChange={(e) => setHospitalId(e.target.value)} className={selectClass}>
-                <option value=''>No hospital (visible to the super admin only)</option>
-                {hospitals.map((h) => <option key={h._id} value={h._id}>{h.name}</option>)}
-              </select>
-            </div>
-          )}
           <Field label='Doctor name' value={v.name} onChange={set('name')} error={errors.name} autoComplete='off' />
           <div>
             <label htmlFor='speciality' className='block text-sm font-medium text-zinc-700'>Speciality</label>

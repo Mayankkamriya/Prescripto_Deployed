@@ -8,7 +8,6 @@ import validator from 'validator'
 import { getPagination, pageInfo, encodeData, buildAppointmentFilter, slotToTimestamp } from '../utils/helpers.js'
 import { HOLD_MINUTES, cancelAppointmentAtomic } from '../services/appointmentService.js'
 import { withDetails } from '../services/appointmentView.js'
-import hospitalModel from '../models/hospitalModel.js'
 import { notifyBookingReserved, notifyRescheduled } from '../services/emailService.js'
 
 const signToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' })
@@ -130,9 +129,6 @@ const bookAppointment = async (req, res) => {
         const docData = await doctorModel.findById(docId).select('-password -slots_booked').lean()
         if (!docData) return res.json({ success: false, message: 'Doctor not found' })
         if (!docData.available) return res.json({ success: false, message: 'Doctor not available' })
-        if (docData.hospitalId && !(await hospitalModel.exists({ _id: docData.hospitalId, active: true }))) {
-            return res.json({ success: false, message: 'This hospital is not taking bookings right now' })
-        }
 
         // friendly early check (the unique index below is the real guarantee)
         const taken = await appointmentModel.exists({ docId, slotDate, slotTime, cancelled: false })
@@ -143,7 +139,6 @@ const bookAppointment = async (req, res) => {
             appointment = await new appointmentModel({
                 userId,
                 docId,
-                hospitalId: docData.hospitalId,
                 userData,
                 docData,
                 amount: docData.fees,

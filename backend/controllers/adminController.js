@@ -8,8 +8,6 @@ import userModel from "../models/userModel.js";
 import { getPagination, pageInfo, buildAppointmentFilter } from "../utils/helpers.js";
 import { cancelAppointmentAtomic } from "../services/appointmentService.js";
 import { withDetails } from "../services/appointmentView.js";
-import hospitalModel from "../models/hospitalModel.js";
-import { adminScope, isSuperAdmin } from "../utils/scope.js";
 
 export const addDoctor = async (req, res) => {
   try {
@@ -46,13 +44,6 @@ export const addDoctor = async (req, res) => {
       return res.json({ success: false, message: "A doctor with this email already exists" })
     }
 
-    // a hospital admin adds doctors to their own hospital; the super admin chooses the hospital
-    const hospitalId = isSuperAdmin(req) ? (req.body.hospitalId || undefined) : req.admin.hospitalId
-    if (hospitalId) {
-      const hospital = /^[a-f\d]{24}$/i.test(String(hospitalId)) ? await hospitalModel.findById(hospitalId).select('_id').lean() : null
-      if (!hospital) return res.json({ success: false, message: "Hospital not found" })
-    }
-
     // hashing doctor password
     const salt = await bcrypt.genSalt(10)
     const hashedPassword = await bcrypt.hash(password, salt)
@@ -71,7 +62,6 @@ export const addDoctor = async (req, res) => {
       about,
       fees: Number(fees),
       address: parsedAddress,
-      hospitalId: hospitalId ? String(hospitalId) : undefined,
       date: Date.now()
     })
     await newDoctor.save() // save data in DataBase
@@ -87,23 +77,12 @@ export const loginAdmin = async (req, res) => {
   try {
     const { email, password } = req.body
 
-    // the platform owner (credentials in the environment)
     if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
-      const token = jwt.sign({ role: 'superadmin' }, process.env.JWT_SECRET, { expiresIn: '1d' })
-      return res.json({ success: true, token, role: 'superadmin', hospitalName: 'All hospitals' })
+      const token = jwt.sign({ role: 'admin' }, process.env.JWT_SECRET, { expiresIn: '1d' })
+      res.json({ success: true, token })
+    } else {
+      res.json({ success: false, message: "Invalid Credential" })
     }
-
-    // the admin of one hospital (credentials stored in the database)
-    const hospital = await hospitalModel.findOne({ adminEmail: String(email || '').trim().toLowerCase() })
-    // always run bcrypt, so a wrong email and a wrong password take the same time
-    const hash = hospital?.adminPassword || '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi'
-    const match = await bcrypt.compare(String(password || ''), hash).catch(() => false)
-    if (hospital && match) {
-      if (!hospital.active) return res.json({ success: false, message: "This hospital account is not active. Please contact the platform admin." })
-      const token = jwt.sign({ role: 'admin', hid: String(hospital._id) }, process.env.JWT_SECRET, { expiresIn: '1d' })
-      return res.json({ success: true, token, role: 'admin', hospitalName: hospital.name })
-    }
-    res.json({ success: false, message: "Invalid Credential" })
   } catch (error) {
     console.error('Error authenticate admin:', error);
     return res.status(500).json({ success: false, message: 'Failed to authenticate admin', error: error.message });
@@ -113,14 +92,7 @@ export const loginAdmin = async (req, res) => {
 // API to get all doctors list for admin panel
 export const allDoctors = async (req, res) => {
   try {
-    const doctors = await doctorModel.find(adminScope(req, req.body?.hospitalId)).select('-password -slots_booked').lean()
-
-    // the super admin sees which hospital each doctor belongs to
-    if (isSuperAdmin(req)) {
-      const hospitals = await hospitalModel.find({}).select('name').lean()
-      const names = new Map(hospitals.map((h) => [String(h._id), h.name]))
-      for (const d of doctors) d.hospitalName = names.get(String(d.hospitalId)) || ''
-    }
+    const doctors = await doctorModel.find({}).select('-password -slots_booked')
     res.json({ success: true, doctors })
   } catch (error) {
     console.error(error);
@@ -133,7 +105,7 @@ export const appointmentsAdmin = async (req, res) => {
   try {
     const { page, limit, skip } = getPagination(req.query, 10)
 
-    const filter = buildAppointmentFilter(req.query, adminScope(req, req.query.hospitalId))
+    const filter = buildAppointmentFilter(req.query)
 
     const [appointments, total] = await Promise.all([
       appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
@@ -150,7 +122,7 @@ export const appointmentsAdmin = async (req, res) => {
 export const appointmentcancel = async (req, res) => {
   try {
     const { appointmentId } = req.body
-    const cancelled = await cancelAppointmentAtomic({ _id: appointmentId, ...adminScope(req) }, 'The appointment was cancelled by the hospital')
+    const cancelled = await cancelAppointmentAtomic({ _id: appointmentId }, 'The appointment was cancelled by the hospital')
 
     if (!cancelled) {
       return res.json({ success: false, message: "Appointment not found or already closed" })
@@ -166,7 +138,7 @@ export const appointmentcancel = async (req, res) => {
 export const appointmentcomplete = async (req, res) => {
   try {
     const { appointmentId } = req.body
-    const appointmentData = await appointmentModel.findOne({ _id: appointmentId, ...adminScope(req) })
+    const appointmentData = await appointmentModel.findById(appointmentId)
 
     if (!appointmentData) {
       return res.json({ success: false, message: "Appointment not found" });
@@ -189,13 +161,11 @@ export const appointmentcomplete = async (req, res) => {
 //API to get dashboard data for admin panel
 export const adminDashboard = async (req, res) => {
   try {
-    const scope = adminScope(req, req.query?.hospitalId)
     const [doctors, patients, appointments, latestAppointments] = await Promise.all([
-      doctorModel.countDocuments(scope),
-      // patients are accounts of the whole platform, so a hospital counts the patients who booked with it
-      req.admin.role === 'admin' ? appointmentModel.distinct('userId', scope).then((ids) => ids.length) : userModel.countDocuments({}),
-      appointmentModel.countDocuments(scope),
-      appointmentModel.find(scope).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState -paymentDetails.redirectUrl')
+      doctorModel.countDocuments({}),
+      userModel.countDocuments({}),
+      appointmentModel.countDocuments({}),
+      appointmentModel.find({}).sort({ date: -1 }).limit(5).select('-paymentDetails.mockState -paymentDetails.redirectUrl')
     ])
 
     res.json({ success: true, dashData: { doctors, appointments, patients, latestAppointments: await withDetails(latestAppointments) } })
@@ -215,8 +185,7 @@ export const adminAnalytics = async (req, res) => {
     const day = (field) => ({ $dateToString: { format: '%Y-%m-%d', date: { $toDate: field }, timezone: tz } })
     const paidAt = { $ifNull: ['$paymentDetails.date', '$date'] }
 
-    const scope = adminScope(req, req.query.hospitalId)
-    const [r] = await appointmentModel.aggregate([{ $match: scope }, {
+    const [r] = await appointmentModel.aggregate([{
       $facet: {
         revenue: [
           { $match: { payment: true } },
@@ -299,19 +268,6 @@ export const adminAnalytics = async (req, res) => {
         topDoctors: r.topDoctors.map((d) => ({ id: d._id, name: d.name || 'Unknown doctor', revenue: d.revenue, paid: d.paid })),
       },
     })
-  } catch (error) {
-    console.log(error)
-    res.json({ success: false, message: error.message })
-  }
-}
-
-// API for the admin to switch a doctor on or off. A hospital admin can only change their own doctors.
-export const changeDoctorAvailability = async (req, res) => {
-  try {
-    const doctor = await doctorModel.findOne({ _id: req.body.docId, ...adminScope(req) })
-    if (!doctor) return res.json({ success: false, message: 'Doctor not found' })
-    await doctorModel.findByIdAndUpdate(doctor._id, { available: !doctor.available })
-    res.json({ success: true, message: 'Availablity changes' })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })
