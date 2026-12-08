@@ -1,2 +1,19 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin-dashbord
+Disallow: /all-appointments
+Disallow: /analytics
+Disallow: /add-doctor
+Disallow: /doctor-list
+Disallow: /email-settings
+Disallow: /email-log
+Disallow: /doctor-dashboard
+Disallow: /doctor-appointments
+Disallow: /doctor-profile
+Disallow: /my-profile
+Disallow: /my-appointment
+Disallow: /PaymentSuccess
+Disallow: /invoice
+
+Sitemap: https://myprescripto.vercel.app/sitemap.xml

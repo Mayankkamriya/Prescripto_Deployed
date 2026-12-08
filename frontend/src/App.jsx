@@ -1,7 +1,7 @@
 
 import React, { useContext, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
-import { titleFor } from './utils/pageTitle';
+import { applyMeta } from './utils/pageTitle';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -41,7 +41,7 @@ const PaymentSuccess = lazy(() => import('./pages/PaymentSuccess'));
 // keeps the browser tab title in step with the screen
 const PageTitle = () => {
   const { pathname } = useLocation()
-  useEffect(() => { document.title = titleFor(pathname) }, [pathname])
+  useEffect(() => { applyMeta(pathname) }, [pathname])
   return null
 }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://myprescripto.vercel.app/</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctor</loc></url>
+  <url><loc>https://myprescripto.vercel.app/about</loc></url>
+  <url><loc>https://myprescripto.vercel.app/contact</loc></url>
+  <url><loc>https://myprescripto.vercel.app/login</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctors/General%20physician</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctors/Gynecologist</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctors/Dermatologist</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctors/Pediatricians</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctors/Neurologist</loc></url>
+  <url><loc>https://myprescripto.vercel.app/doctors/Gastroenterologist</loc></url>
+</urlset>
