@@ -2,6 +2,8 @@ import doctorModel from '../models/doctorModel.js'
 import appointmentModel from '../models/appointmentModel.js'
 import emailLogModel from '../models/emailLogModel.js'
 import siteSettingsModel from '../models/siteSettingsModel.js'
+import { withDetails } from '../services/appointmentView.js'
+import { LOGO_CID, LOGO_PNG } from '../services/emailLogo.js'
 import { escapeRegex } from '../utils/helpers.js'
 import { consumeQuota } from '../middlewares/rateLimit.js'
 import { encryptSecret, decryptSecret, isValidAppPassword, cleanAppPassword, verifyGmail, invalidateMailer } from '../services/mailer.js'
@@ -125,7 +127,9 @@ export const getEmailLogPreview = async (req, res) => {
   try {
     const entry = await emailLogModel.findById(req.params.id).select('html subject to at').lean()
     if (!entry) return res.json({ success: false, message: 'This email is no longer in the log' })
-    res.json({ success: true, html: entry.html || '', subject: entry.subject, to: entry.to, at: entry.at })
+    // the logo travels inside the email as an inline image; show it in the preview too
+    const html = (entry.html || '').split(`cid:${LOGO_CID}`).join(`data:image/png;base64,${LOGO_PNG.toString('base64')}`)
+    res.json({ success: true, html, subject: entry.subject, to: entry.to, at: entry.at })
   } catch (error) {
     res.json({ success: false, message: 'Could not load the preview' })
   }
@@ -140,11 +144,12 @@ const TOO_MANY = 'You have already sent several emails to this address in the la
 export const sendEmailAsAdmin = async (req, res) => {
   try {
     const { appointmentId, to, subject, message } = req.body
-    const appointment = appointmentId ? await appointmentModel.findById(appointmentId).select('userData.name docData.name').lean() : null
+    const found = appointmentId ? await appointmentModel.findById(appointmentId).lean() : null
+    const appointment = found ? (await withDetails([found]))[0] : null
     if (appointmentId && !appointment) return res.json({ success: false, message: 'Appointment not found' })
 
     if (!(await recipientQuota(to)).allowed) return res.json({ success: false, message: TOO_MANY })
-    res.json(await sendCustomEmail({ by: 'admin', byName: 'Admin', context: { patientName: appointment?.userData?.name, doctorName: appointment?.docData?.name }, appointmentId, to, subject, message, senderName: 'Prescripto' }))
+    res.json(await sendCustomEmail({ by: 'admin', byName: 'Admin', context: { patientName: appointment?.userData?.name, doctorName: appointment?.docData?.name }, appointmentId, appointment, to, subject, message, senderName: 'Prescripto' }))
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: 'Could not send the email' })
@@ -158,11 +163,12 @@ export const sendEmailAsDoctor = async (req, res) => {
     if (!doctor) return res.json({ success: false, message: 'Doctor not found' })
 
     // a doctor can only email about their own appointments
-    const appointment = appointmentId ? await appointmentModel.findOne({ _id: appointmentId, docId: String(doctor._id) }).select('userData.name docData.name').lean() : null
+    const found = appointmentId ? await appointmentModel.findOne({ _id: appointmentId, docId: String(doctor._id) }).lean() : null
+    const appointment = found ? (await withDetails([found]))[0] : null
     if (appointmentId && !appointment) return res.json({ success: false, message: 'Appointment not found' })
 
     if (!(await recipientQuota(to)).allowed) return res.json({ success: false, message: TOO_MANY })
-    res.json(await sendCustomEmail({ by: 'doctor', byName: doctor.name, byId: doctor._id, context: { patientName: appointment?.userData?.name, doctorName: doctor.name }, appointmentId, to, subject, message, replyTo: doctor.email, senderName: doctor.name }))
+    res.json(await sendCustomEmail({ by: 'doctor', byName: doctor.name, byId: doctor._id, context: { patientName: appointment?.userData?.name, doctorName: doctor.name }, appointmentId, appointment, to, subject, message, replyTo: doctor.email, senderName: doctor.name }))
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: 'Could not send the email' })

@@ -11,9 +11,11 @@ const draftFor = (item) => {
   const when = date ? ` on ${date}${item.slotTime ? ` at ${item.slotTime}` : ''}` : ''
   return `Hello${name ? ` ${name}` : ''},
 
-This is about your appointment${doctor ? ` with ${doctor}` : ''}${when}.
+I am writing about your appointment${doctor ? ` with ${doctor}` : ''}${when}. The full appointment details are shown below this message.
 
 
+
+If you have any questions, please reply to this email.
 
 Thank you.`
 }

@@ -1,6 +1,7 @@
 import { getMailer } from './mailer.js'
 import { consumeQuota } from '../middlewares/rateLimit.js'
 import emailLogModel from '../models/emailLogModel.js'
+import { LOGO_CID, LOGO_PNG } from './emailLogo.js'
 
 /*
  * Email notifications and manual emails.
@@ -45,7 +46,7 @@ export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'syst
   }
 
   try {
-    await mailer.transport.sendMail({ from: mailer.from, to: recipient, subject: oneLine(subject), html: content, replyTo: replyTo || undefined })
+    await mailer.transport.sendMail({ from: mailer.from, to: recipient, subject: oneLine(subject), html: content, attachments: [{ filename: 'prescripto-logo.png', content: LOGO_PNG, cid: LOGO_CID, contentDisposition: 'inline' }], replyTo: replyTo || undefined })
     await log({ ...base, status: 'sent' })
     return { ok: true }
   } catch (error) {
@@ -56,7 +57,7 @@ export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'syst
   }
 }
 
-const slotText = (a) => `${String(a.slotDate || '').replace(/_/g, '/')} at ${a.slotTime}`
+const slotText = (a) => (a.slotDate ? `${String(a.slotDate).replace(/_/g, '/')}${a.slotTime ? ` at ${a.slotTime}` : ''}` : a.slotTime || 'Not set')
 
 // ---- branding: every email uses this one template (Prescripto header, content card, footer) ----
 const BRAND = 'Prescripto'
@@ -68,9 +69,8 @@ export const layout = (title, body, cta) => () =>
   `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f3f4f8">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f8;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;color:#374151">
-<tr><td style="background:${COLOR};padding:22px 28px">
-  <span style="font-size:24px;font-weight:700;color:#ffffff;letter-spacing:.3px">&#10022; ${BRAND}</span><br>
-  <span style="font-size:12px;color:#e0e4ff">Book doctor appointments online</span>
+<tr><td style="background:#ffffff;padding:22px 28px;border-bottom:4px solid ${COLOR}">
+  <img src="cid:${LOGO_CID}" alt="${BRAND}" width="170" style="display:block;border:0;height:auto;max-width:170px">
 </td></tr>
 <tr><td style="padding:28px">
   <h2 style="margin:0 0 14px;font-size:20px;color:#111827">${esc(title)}</h2>
@@ -84,10 +84,18 @@ export const layout = (title, body, cta) => () =>
 </td></tr>
 </table></td></tr></table></body></html>`
 
-const row = (label, value) => `<tr><td style="padding:6px 0;color:#6b7280;width:90px">${label}</td><td style="padding:6px 0;color:#111827;font-weight:bold">${esc(value)}</td></tr>`
+const row = (label, value) => (value ? `<tr><td style="padding:6px 0;color:#6b7280;width:110px;vertical-align:top">${label}</td><td style="padding:6px 0;color:#111827;font-weight:bold">${esc(value)}</td></tr>` : '')
+
+const statusText = (a) => (a.cancelled ? 'Cancelled' : a.isCompleted ? 'Completed' : 'Upcoming')
+const paymentText = (a) => {
+  if (a.payment) return a.refund?.state === 'COMPLETED' ? 'Paid (refunded)' : a.refund?.state ? 'Paid (refund in progress)' : 'Paid'
+  return a.cancelled ? 'Not paid' : 'Awaiting payment'
+}
+
+// everything the patient or doctor needs to know about one appointment
 const details = (a) =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f6ff;border-radius:8px;padding:10px 16px;margin:12px 0;font-size:14px">
-   ${row('Doctor', a.docData?.name)}${row('Patient', a.userData?.name)}${row('When', slotText(a))}${row('Fees', `\u20B9${a.amount}`)}</table>`
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f6ff;border:1px solid #e3e6ff;border-radius:8px;padding:10px 16px;margin:14px 0;font-size:14px">
+   ${row('Doctor', [a.docData?.name, a.docData?.speciality].filter(Boolean).join(' - '))}${row('Patient', a.userData?.name)}${row('Date &amp; time', slotText(a))}${row('Fees', a.amount != null ? `₹${a.amount}` : '')}${row('Payment', paymentText(a))}${row('Status', statusText(a))}${row('Booking ID', `#${String(a._id).slice(-6).toUpperCase()}`)}</table>`
 
 const send = (a, to, subject, kind, html) => sendEmail({ to, subject, html, kind, appointmentId: a._id, context: { patientName: a.userData?.name, doctorName: a.docData?.name } })
 
@@ -136,10 +144,11 @@ export const notifyReminder = async (a) => {
 // ---- email typed by an admin or doctor ----
 const paragraphs = (message) => String(message).split(/\n{2,}/).map((p) => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
 
-export const sendCustomEmail = async ({ by, byName, byId, context, appointmentId, to, subject, message, replyTo, senderName }) => {
+export const sendCustomEmail = async ({ by, byName, byId, context, appointmentId, appointment, to, subject, message, replyTo, senderName }) => {
+  const toPatient = appointment && String(to).trim().toLowerCase() === String(appointment.userData?.email || '').toLowerCase()
   const result = await sendEmail({
     to, subject, kind: 'manual', by, byName, byId, context, appointmentId, replyTo,
-    html: layout(oneLine(subject), `${paragraphs(message)}${senderName ? `<p style="color:#6b7280;font-size:13px;margin-top:18px;border-top:1px solid #e5e7eb;padding-top:12px">Sent by ${esc(senderName)}</p>` : ''}`),
+    html: layout(oneLine(subject), `${paragraphs(message)}${appointment ? `<p style="margin:18px 0 0;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Appointment details</p>${details(appointment)}` : ''}${senderName ? `<p style="color:#6b7280;font-size:13px;margin-top:18px;border-top:1px solid #e5e7eb;padding-top:12px">Sent by ${esc(senderName)}</p>` : ''}`, toPatient ? appointmentsLink('View my appointments') : null),
   })
   if (result.ok) return { success: true, message: `Email sent to ${to}` }
   return { success: false, message: result.error || 'The email could not be sent' }
