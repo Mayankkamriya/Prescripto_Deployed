@@ -21,7 +21,7 @@ const Footer = () => {
         <div>
 
             <img onClick={handleClick} className='mb-5 w-40 cursor-pointer transition-opacity duration-1500 hover:opacity-80 ' src={assets.logo} alt="" />
-            <p className='w-full md:w-1/2 text-gray-600 leading-6'>Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. </p>
+            <p className='w-full md:w-1/2 text-gray-600 leading-6'>Prescripto helps you find trusted doctors and book appointments online in a few taps. Choose a doctor, pick a time that suits you, pay securely and get your confirmation by email.</p>
 
         </div>
 
@@ -78,7 +78,7 @@ const Footer = () => {
         {/*-----------Copyright Text-----------*/}
         <div>
             <hr />
-            <p className='py-5 text-sm text-center'>Copyright 2024 @ Prescripto.com - All Right Reserved.</p>
+            <p className='py-5 text-sm text-center'>&copy; {new Date().getFullYear()} Prescripto. All rights reserved.</p>
         </div>
 
     </div>
