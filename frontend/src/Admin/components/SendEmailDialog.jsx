@@ -3,6 +3,21 @@ import { ConfirmDialog, Field } from '../../components/ui.jsx'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+// a short starting message with the appointment details filled in; the sender edits it freely
+const draftFor = (item) => {
+  const name = item.userData?.name
+  const doctor = item.docData?.name
+  const date = item.slotDate ? String(item.slotDate).replace(/_/g, '/') : ''
+  const when = date ? ` on ${date}${item.slotTime ? ` at ${item.slotTime}` : ''}` : ''
+  return `Hello${name ? ` ${name}` : ''},
+
+This is about your appointment${doctor ? ` with ${doctor}` : ''}${when}.
+
+
+
+Thank you.`
+}
+
 // Write an email to the patient of an appointment, or to any address typed in the "To" box.
 // onSend({ appointmentId, to, subject, message }) must return { success, message }.
 const SendEmailDialog = ({ item, onSend, onClose }) => {
@@ -19,7 +34,7 @@ const SendEmailDialog = ({ item, onSend, onClose }) => {
     if (!item) return
     setTo(item.userData?.email || '')
     setSubject(item.slotTime ? `About your appointment with ${item.docData?.name || 'the doctor'}` : '')
-    setMessage('')
+    setMessage(draftFor(item))
     setErrors({}); setError(''); setDone(''); setBusy(false)
   }, [item])
 
