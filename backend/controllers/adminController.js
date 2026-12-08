@@ -5,7 +5,7 @@ import doctorModel from "../models/doctorModel.js";
 import jwt from 'jsonwebtoken'
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
-import { getPagination, pageInfo, buildAppointmentFilter } from "../utils/helpers.js";
+import { getPagination, pageInfo, buildAppointmentFilter, findAppointments } from "../utils/helpers.js";
 import { cancelAppointmentAtomic } from "../services/appointmentService.js";
 import { withDetails } from "../services/appointmentView.js";
 
@@ -107,10 +107,7 @@ export const appointmentsAdmin = async (req, res) => {
 
     const filter = buildAppointmentFilter(req.query)
 
-    const [appointments, total] = await Promise.all([
-      appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
-      appointmentModel.countDocuments(filter)
-    ])
+    const { appointments, total } = await findAppointments(appointmentModel, filter, req.query, skip, limit)
     res.json({ success: true, appointments: await withDetails(appointments), ...pageInfo(total, page, limit) })
   } catch (error) {
     console.log(error);

@@ -88,6 +88,10 @@ export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional(),
   status: z.enum(['', 'upcoming', 'completed', 'cancelled', 'paid', 'unpaid']).optional(),
   search: z.string().max(60).optional(),
+  sort: z.enum(['', 'newest', 'oldest']).optional(),
+  from: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date is invalid')]).optional(),
+  to: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date is invalid')]).optional(),
+  docId: z.union([z.literal(''), objectId('Doctor')]).optional(),
 })
 
 export const analyticsQuerySchema = z.object({ days: z.coerce.number().int().min(7).max(90).optional() })

@@ -65,3 +65,49 @@ export const slotToTimestamp = (slotDate, slotTime) => {
   if (meridiem === 'a' && hours === 12) hours = 0
   return Date.UTC(y, m - 1, d, hours, minutes) - tzOffsetMs()
 }
+
+// ---------- appointment lists sorted by the appointment's own date and time ----------
+// Slots are saved as text ("8_6_2025", "11:00 AM"), so a numeric key is computed on the fly:
+// year*100000000 + month*1000000 + day*10000 + minutes of the day. Records that cannot be read get key 0 (shown last when newest first).
+const slotKeyStages = () => {
+  const part = (i) => ({ $convert: { input: { $arrayElemAt: [{ $split: [{ $ifNull: ['$slotDate', ''] }, '_'] }, i] }, to: 'int', onError: 0, onNull: 0 } })
+  const timeMatch = { $regexFind: { input: { $toString: { $ifNull: ['$slotTime', { $ifNull: ['$time', ''] }] } }, regex: String.raw`(\d{1,2})[:.](\d{2})\s*([apAP])?` } }
+  const hour = { $convert: { input: { $arrayElemAt: ['$$m.captures', 0] }, to: 'int', onError: 0, onNull: 0 } }
+  const minute = { $convert: { input: { $arrayElemAt: ['$$m.captures', 1] }, to: 'int', onError: 0, onNull: 0 } }
+  const mer = { $toLower: { $ifNull: [{ $arrayElemAt: ['$$m.captures', 2] }, ''] } }
+  const hour24 = { $switch: { branches: [
+    { case: { $and: [{ $eq: [mer, 'p'] }, { $lt: [hour, 12] }] }, then: { $add: [hour, 12] } },
+    { case: { $and: [{ $eq: [mer, 'a'] }, { $eq: [hour, 12] }] }, then: 0 },
+  ], default: hour } }
+  return [{ $addFields: { _slotKey: { $let: { vars: { m: timeMatch }, in: { $add: [
+    { $multiply: [part(2), 100000000] }, { $multiply: [part(1), 1000000] }, { $multiply: [part(0), 10000] },
+    { $cond: [{ $ne: ['$$m', null] }, { $add: [{ $multiply: [hour24, 60] }, minute] }, 0] },
+  ] } } } } }]
+}
+
+const dayKey = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''))
+  return m ? Number(m[1]) * 100000000 + Number(m[2]) * 1000000 + Number(m[3]) * 10000 : null
+}
+
+// query: sort=newest|oldest (appointment date), from / to = YYYY-MM-DD (appointment date), docId
+export const findAppointments = async (model, filter, query, skip, limit) => {
+  const f = { ...filter }
+  if (/^[a-f\d]{24}$/i.test(String(query.docId || ''))) f.docId = String(query.docId)
+  const from = dayKey(query.from)
+  const to = dayKey(query.to)
+  const keyRange = {}
+  if (from !== null) keyRange.$gte = from
+  if (to !== null) keyRange.$lt = to + 10000 // up to the end of that day
+  const dir = query.sort === 'oldest' ? 1 : -1
+  const stages = [
+    { $match: f },
+    ...slotKeyStages(),
+    ...(Object.keys(keyRange).length ? [{ $match: { _slotKey: keyRange } }] : []),
+  ]
+  const [rows, count] = await Promise.all([
+    model.aggregate([...stages, { $sort: { _slotKey: dir, date: dir, _id: dir } }, { $skip: skip }, { $limit: limit }, { $project: { _slotKey: 0, 'paymentDetails.mockState': 0, 'paymentDetails.redirectUrl': 0 } }]),
+    model.aggregate([...stages, { $count: 'n' }]),
+  ])
+  return { appointments: rows, total: count[0]?.n || 0 }
+}

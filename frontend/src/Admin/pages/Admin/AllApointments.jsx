@@ -5,12 +5,13 @@ import ListFilters from '../../../components/ListFilters.jsx'
 import AppointmentList from '../../components/AppointmentList.jsx'
 
 const AllApointments = () => {
-  const {atoken, appointments, appointmentPage, appointmentsLoading, appointmentsError, getAllAppointments, cancelAppointment, CompleteAppointment, sendEmail} = useContext(AdminContext)
+  const {atoken, appointments, appointmentPage, appointmentsLoading, appointmentsError, getAllAppointments, getAllDoctors, doctors, cancelAppointment, CompleteAppointment, sendEmail} = useContext(AdminContext)
   const [filtered, setFiltered] = useState(false)
 
   useEffect(()=>{
     if (atoken) {
-      getAllAppointments(1, { search: '', status: '' })
+      getAllAppointments(1, { search: '', status: '', sort: 'newest' })
+      if (!doctors.length) getAllDoctors()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[atoken])
@@ -21,7 +22,10 @@ const AllApointments = () => {
       <ListFilters
         placeholder='Search patient or doctor'
         statusOptions={[['upcoming', 'Upcoming'], ['unpaid', 'Waiting for payment'], ['paid', 'Paid'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]}
-        onChange={(filters)=> { setFiltered(!!(filters.search || filters.status)); getAllAppointments(1, filters) }}
+        doctorOptions={doctors.map((d)=> [d._id, d.name])}
+        showDates
+        showSort
+        onChange={(filters)=> { setFiltered(!!(filters.search || filters.status || filters.docId || filters.from || filters.to)); getAllAppointments(1, filters) }}
       />
 
       <AppointmentList

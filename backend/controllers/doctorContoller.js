@@ -2,7 +2,7 @@ import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
-import { getPagination, pageInfo, encodeData, buildAppointmentFilter, nearbySlotDates, escapeRegex } from '../utils/helpers.js'
+import { getPagination, pageInfo, encodeData, buildAppointmentFilter, findAppointments, nearbySlotDates, escapeRegex } from '../utils/helpers.js'
 import { cancelAppointmentAtomic } from '../services/appointmentService.js'
 import { withDetails } from '../services/appointmentView.js'
 
@@ -124,10 +124,7 @@ const appointmentsDoctors = async (req, res) => {
 
     const filter = buildAppointmentFilter(req.query, { docId })
 
-    const [appointments, total] = await Promise.all([
-      appointmentModel.find(filter).sort({ date: -1 }).skip(skip).limit(limit).select('-paymentDetails.mockState -paymentDetails.redirectUrl'),
-      appointmentModel.countDocuments(filter)
-    ])
+    const { appointments, total } = await findAppointments(appointmentModel, filter, { ...req.query, docId: undefined }, skip, limit)
     res.json({ success: true, appointments: await withDetails(appointments), ...pageInfo(total, page, limit) })
   } catch (error) {
     console.log(error)
