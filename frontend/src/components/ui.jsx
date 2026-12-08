@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef } from 'react'
+import { forwardRef, useEffect, useId, useRef, useState } from 'react'
 
 // Small shared design system. Every new screen uses these, so buttons, badges, alerts and dialogs
 // look and behave the same everywhere (colours come from the Tailwind theme, `primary` is the brand colour).
@@ -70,22 +70,45 @@ export const InlineAlert = ({ tone = 'error', className, children }) =>
   ) : null
 
 // ---------- Form field: label + input + error message, all linked for screen readers ----------
-export const Field = ({ label, error, hint, className, inputClassName, ...inputProps }) => {
+export const Field = ({ label, error, hint, className, inputClassName, type, ...inputProps }) => {
   const id = useId()
+  const isPassword = type === 'password'
+  const [shown, setShown] = useState(false)
   return (
     <div className={cx('w-full', className)}>
       <label htmlFor={id} className='block text-sm font-medium text-zinc-700'>{label}</label>
-      <input
-        id={id}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cx(
-          'mt-1 w-full rounded-lg border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2',
-          error ? 'border-red-400 focus:ring-red-200' : 'border-zinc-300 focus:ring-indigo-200 focus:border-primary',
-          inputClassName
+      <div className='relative'>
+        <input
+          id={id}
+          type={isPassword && shown ? 'text' : type}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          className={cx(
+            'mt-1 w-full rounded-lg border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2',
+            isPassword && 'pr-11',
+            error ? 'border-red-400 focus:ring-red-200' : 'border-zinc-300 focus:ring-indigo-200 focus:border-primary',
+            inputClassName
+          )}
+          {...inputProps}
+        />
+        {isPassword && (
+          <button
+            type='button'
+            onClick={() => setShown((v) => !v)}
+            aria-label={shown ? 'Hide password' : 'Show password'}
+            aria-pressed={shown}
+            className='absolute right-1 top-1 h-[calc(100%-0.25rem)] px-2.5 flex items-center text-gray-500 hover:text-gray-800 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
+          >
+            <svg viewBox='0 0 24 24' className='w-5 h-5 fill-none stroke-current' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+              {shown ? (
+                <><path d='M3 3l18 18' /><path d='M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.6 3.4M6.7 6.7C4.6 8.1 3.1 10.1 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.8-.4 4-.9' /><path d='M9.9 9.9a3 3 0 0 0 4.2 4.2' /></>
+              ) : (
+                <><path d='M2.5 12C3.5 10 7 6 12 6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6S3.5 14 2.5 12z' /><circle cx='12' cy='12' r='3' /></>
+              )}
+            </svg>
+          </button>
         )}
-        {...inputProps}
-      />
+      </div>
       {error ? <p id={`${id}-error`} className='mt-1 text-xs text-red-600'>{error}</p> : hint ? <p id={`${id}-hint`} className='mt-1 text-xs text-gray-500'>{hint}</p> : null}
     </div>
   )
