@@ -6,6 +6,31 @@ export const AdminContext = createContext()
 export const AdminContextProvider =({children}) =>{
 
 const [atoken,setAtoken] = useState(localStorage.getItem('aToken')? localStorage.getItem('aToken') :'')
+// who is logged in: the super admin sees every hospital, a hospital admin only their own.
+// A session saved before hospitals existed has no role and is the super admin.
+const [adminRole, setAdminRole] = useState(localStorage.getItem('aRole') || 'superadmin')
+const [hospitalName, setHospitalName] = useState(localStorage.getItem('aHospital') || '')
+const isSuper = adminRole === 'superadmin'
+const saveSession = ({ token, role, hospitalName: name }) => {
+    localStorage.setItem('aToken', token)
+    localStorage.setItem('aRole', role || 'superadmin')
+    localStorage.setItem('aHospital', name || '')
+    setAdminRole(role || 'superadmin')
+    setHospitalName(name || '')
+    setAtoken(token)
+}
+const clearSession = () => {
+    ['aToken', 'aRole', 'aHospital'].forEach((k) => localStorage.removeItem(k))
+    setAtoken('')
+}
+const apiCall = async (method, url, { data, params } = {}) => {
+    try {
+        const res = await axios({ method, url: backendUrl + url, data, params, headers: { atoken } })
+        return res.data
+    } catch (error) {
+        return { success: false, message: error.response?.data?.message || 'We could not reach the server. Check your connection and try again.' }
+    }
+}
 const [doctors, setDoctors] = useState([])
 const [doctorsLoading, setDoctorsLoading] = useState(true)
 const [doctorsError, setDoctorsError] = useState('')
@@ -118,6 +143,8 @@ const getDashData =async ()=>{
 
     const value={ 
         atoken,setAtoken,backendUrl,getAllDoctors,
+        adminRole, hospitalName, isSuper, saveSession, clearSession, apiCall,
+        sendEmail: (payload) => apiCall('post', '/api/admin/send-email', { data: payload }),
         doctors, doctorsLoading, doctorsError, changedAvailability, appointments, appointmentPage, appointmentsLoading, appointmentsError,
         setAppointments, getAllAppointments, cancelAppointment,
         dashData, getDashData, CompleteAppointment

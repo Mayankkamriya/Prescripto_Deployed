@@ -5,8 +5,13 @@ import ListFilters from '../../../components/ListFilters.jsx'
 import AppointmentList from '../../components/AppointmentList.jsx'
 
 const AllApointments = () => {
-  const {atoken, appointments, appointmentPage, appointmentsLoading, appointmentsError, getAllAppointments, cancelAppointment, CompleteAppointment} = useContext(AdminContext)
+  const {atoken, isSuper, apiCall, appointments, appointmentPage, appointmentsLoading, appointmentsError, getAllAppointments, cancelAppointment, CompleteAppointment, sendEmail} = useContext(AdminContext)
   const [filtered, setFiltered] = useState(false)
+  const [hospitals, setHospitals] = useState([])
+  const [hospitalId, setHospitalId] = useState('')
+  const [lastFilters, setLastFilters] = useState({ search: '', status: '' })
+  useEffect(() => { if (atoken && isSuper) apiCall('get', '/api/admin/hospitals').then((d) => { if (d.success) setHospitals(d.hospitals) }) /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [atoken, isSuper])
+  const pickHospital = (id) => { setHospitalId(id); setFiltered(!!(lastFilters.search || lastFilters.status || id)); getAllAppointments(1, { ...lastFilters, ...(id ? { hospitalId: id } : {}) }) }
 
   useEffect(()=>{
     if (atoken) {
@@ -21,8 +26,14 @@ const AllApointments = () => {
       <ListFilters
         placeholder='Search patient or doctor'
         statusOptions={[['upcoming', 'Upcoming'], ['unpaid', 'Waiting for payment'], ['paid', 'Paid'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]}
-        onChange={(filters)=> { setFiltered(!!(filters.search || filters.status)); getAllAppointments(1, filters) }}
+        onChange={(filters)=> { setLastFilters(filters); setFiltered(!!(filters.search || filters.status || hospitalId)); getAllAppointments(1, { ...filters, ...(hospitalId ? { hospitalId } : {}) }) }}
       />
+      {isSuper && hospitals.length > 0 && (
+        <select aria-label='Filter by hospital' value={hospitalId} onChange={(e) => pickHospital(e.target.value)} className='mb-3 border rounded px-3 py-1.5 text-sm bg-white'>
+          <option value=''>All hospitals</option>
+          {hospitals.map((h) => <option key={h._id} value={h._id}>{h.name}</option>)}
+        </select>
+      )}
 
       <AppointmentList
         appointments={appointments}
@@ -34,6 +45,7 @@ const AllApointments = () => {
         showDoctor
         onCancel={cancelAppointment}
         onComplete={CompleteAppointment}
+        onSendEmail={sendEmail}
       />
 
       <Pagination page={appointmentPage.page} pages={appointmentPage.pages} onPageChange={(p)=> getAllAppointments(p)} />

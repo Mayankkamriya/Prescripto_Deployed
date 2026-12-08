@@ -7,7 +7,7 @@ import { AdminContext } from '../../context/AdminContext'
 const PAGE_SIZE = 8
 
 const DoctorsList = () => {
-  const {atoken,getAllDoctors,doctors,doctorsLoading,doctorsError,changedAvailability} = useContext(AdminContext)
+  const {atoken,isSuper,getAllDoctors,doctors,doctorsLoading,doctorsError,changedAvailability} = useContext(AdminContext)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [availability, setAvailability] = useState('')
@@ -63,6 +63,7 @@ const DoctorsList = () => {
                 <div className='p-3 sm:p-4'>
                   <p className='text-neutral-800 font-medium truncate'>{item.name}</p>
                   <p className='text-zinc-600 text-sm truncate'>{item.speciality}</p>
+                  {isSuper && <p className='text-xs text-gray-500 truncate'>{item.hospitalName || 'No hospital'}</p>}
                   <div className='mt-3 flex items-center justify-between gap-2'>
                     <Badge tone={item.available ? 'green' : 'gray'}>{item.available ? 'Available' : 'Not available'}</Badge>
                     <button

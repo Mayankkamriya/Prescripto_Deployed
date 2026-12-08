@@ -127,7 +127,15 @@ const updateProfile = async (updateData) => {
         CancelAppointment, CompleteAppointment,
         dashData, setDashData, getDashData,
        setProfileData, ProfileData, profileError, getProfileData,
-       updateProfile }
+       updateProfile,
+       sendEmail: async (payload) => {
+         try {
+           const { data } = await axios.post(`${backendUrl}/api/doctor/send-email`, payload, { headers: { dToken } })
+           return data
+         } catch (error) {
+           return { success: false, message: error.response?.data?.message || 'We could not reach the server. Check your connection and try again.' }
+         }
+       } }
 
     return (
 

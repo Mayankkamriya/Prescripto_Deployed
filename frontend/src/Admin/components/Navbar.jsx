@@ -5,15 +5,14 @@ import { useNavigate } from 'react-router-dom'
 import { DoctorContext } from '../context/DoctorContext'
 
   const Navbar = () => {
-  const {atoken,setAtoken} = useContext(AdminContext)
+  const {atoken, clearSession, isSuper, hospitalName} = useContext(AdminContext)
   const {dToken,setDToken} = useContext(DoctorContext)
   const navigate = useNavigate()
 
   const logout=()=>{
 
     if (atoken) {
-      localStorage.removeItem('aToken');
-      setAtoken('');
+      clearSession();
     }
   
     if (dToken) {
@@ -50,7 +49,7 @@ import { DoctorContext } from '../context/DoctorContext'
         // onClick={()=>{navigate('/admin-dashbord')}} 
         onClick={handleLogoClick}
         className='w-36 sm:w-40 cursor-pointer' src={assets.admin_logo} alt="" />
-        <p className='border px-2.5 py-0 rounded-full bordedr-gray-500 text-gray-600'>{atoken ? 'Admin' : 'Doctor'}</p>
+        <p className='border px-2.5 py-0 rounded-full bordedr-gray-500 text-gray-600'>{atoken ? (isSuper ? 'Super admin' : (hospitalName || 'Admin')) : 'Doctor'}</p>
       </div>
       <button onClick={logout} className='bg-primary text-white text-sm px-10 py-2 rounded-full'>Logout</button>
     </div>

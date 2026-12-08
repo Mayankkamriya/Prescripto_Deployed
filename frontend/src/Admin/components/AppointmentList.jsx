@@ -1,12 +1,14 @@
 import { useContext, useState } from 'react'
 import { AppContext } from '../context/AppContext'
+import SendEmailDialog from './SendEmailDialog.jsx'
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Skeleton } from '../../components/ui.jsx'
 
 // Appointment list shared by the admin and the doctor panel: a table on large screens, cards on phones.
 // onCancel / onComplete must return { success, message }.
-const AppointmentList = ({ appointments, pageStart = 0, loading, error, onRetry, filtered, showDoctor, onCancel, onComplete }) => {
+const AppointmentList = ({ appointments, pageStart = 0, loading, error, onRetry, filtered, showDoctor, onCancel, onComplete, onSendEmail }) => {
   const { calculateAge, slotDateFormat, currency } = useContext(AppContext)
   const [dialog, setDialog] = useState(null) // { type: 'cancel' | 'complete', item }
+  const [emailing, setEmailing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [dialogError, setDialogError] = useState('')
 
@@ -25,11 +27,15 @@ const AppointmentList = ({ appointments, pageStart = 0, loading, error, onRetry,
     return <Badge tone={item.payment ? 'blue' : 'amber'}>{item.payment ? 'Paid' : 'Waiting for payment'}</Badge>
   }
 
+  const emailButton = (item) => onSendEmail && (
+    <Button size='sm' variant='neutral' onClick={() => setEmailing(item)} aria-label={`Email ${item.userData?.name || 'the patient'}`}>Email</Button>
+  )
   const actions = (item) => {
-    if (item.cancelled || item.isCompleted) return null
+    if (item.cancelled || item.isCompleted) return emailButton(item)
     const mustPayFirst = !item.payment && !!item.expiresAt
     return (
-      <div className='flex gap-2'>
+      <div className='flex flex-wrap gap-2'>
+        {emailButton(item)}
         <Button size='sm' variant='dangerOutline' onClick={() => { setDialogError(''); setDialog({ type: 'cancel', item }) }}>Cancel</Button>
         <Button size='sm' variant='outline' disabled={mustPayFirst} title={mustPayFirst ? 'The patient has not paid yet' : undefined} onClick={() => { setDialogError(''); setDialog({ type: 'complete', item }) }}>Complete</Button>
       </div>
@@ -130,6 +136,8 @@ const cols = showDoctor
       <div className={`bg-white border rounded-xl overflow-hidden transition-opacity ${loading && appointments.length > 0 ? 'opacity-60' : ''}`} aria-busy={loading}>
         {body}
       </div>
+
+      <SendEmailDialog item={emailing} onSend={onSendEmail} onClose={() => setEmailing(null)} />
 
       <ConfirmDialog
         open={!!dialog}

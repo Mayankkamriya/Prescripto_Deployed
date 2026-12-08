@@ -5,7 +5,7 @@ import ListFilters from '../../../components/ListFilters.jsx'
 import AppointmentList from '../../components/AppointmentList.jsx'
 
 const DoctorsAppointment = () => {
-  const {dToken, appointments, appointmentPage, appointmentsLoading, appointmentsError, getAppointments, CancelAppointment, CompleteAppointment} = useContext(DoctorContext)
+  const {dToken, appointments, appointmentPage, appointmentsLoading, appointmentsError, getAppointments, CancelAppointment, CompleteAppointment, sendEmail} = useContext(DoctorContext)
   const [filtered, setFiltered] = useState(false)
 
   useEffect(()=>{
@@ -33,6 +33,7 @@ const DoctorsAppointment = () => {
         filtered={filtered}
         onCancel={CancelAppointment}
         onComplete={CompleteAppointment}
+        onSendEmail={sendEmail}
       />
 
       <Pagination page={appointmentPage.page} pages={appointmentPage.pages} onPageChange={(p)=> getAppointments(p)} />
