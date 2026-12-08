@@ -1,14 +1,22 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { AppContext } from '../context/AppContext'
 import { buildSlots, formatSlotDate } from '../utils/slots'
-import { Button, InlineAlert } from './ui'
+import { Button, InlineAlert, Skeleton } from './ui'
 
 const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
 // Lets the patient move an appointment to another free slot of the same doctor.
 const RescheduleDialog = ({ appointment, onClose }) => {
-  const { doctors, rescheduleAppointment } = useContext(AppContext)
-  const doctor = doctors.find((d) => d._id === appointment.docId)
+  const { fetchDoctor, rescheduleAppointment } = useContext(AppContext)
+  const [doctor, setDoctor] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const loadDoctor = async () => {
+    setLoadError('')
+    const result = await fetchDoctor(appointment.docId)
+    if (result.success) setDoctor(result.doctor)
+    else setLoadError(result.message)
+  }
+  useEffect(() => { loadDoctor() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [appointment.docId])
   const slots = useMemo(() => buildSlots(doctor?.slots_booked || {}), [doctor])
   const [dayIndex, setDayIndex] = useState(0)
   const [picked, setPicked] = useState(null)
@@ -46,7 +54,9 @@ const RescheduleDialog = ({ appointment, onClose }) => {
         </p>
 
         {!doctor ? (
-          <InlineAlert className='mt-4' tone='warning'>Doctor details are still loading, please close this and try again.</InlineAlert>
+          loadError
+            ? <InlineAlert className='mt-4' tone='warning'>{loadError} <button type='button' className='underline font-medium' onClick={loadDoctor}>Try again</button></InlineAlert>
+            : <div className='mt-4 space-y-3' aria-busy='true'><Skeleton className='h-10 w-full' /><Skeleton className='h-24 w-full' /></div>
         ) : (
           <>
             <div className='flex gap-2 overflow-x-auto mt-4 pb-1' role='tablist' aria-label='Choose a day'>

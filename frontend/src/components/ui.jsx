@@ -195,3 +195,21 @@ export const PaymentTrust = ({ holdMinutes = 15, className }) => (
     </p>
   </div>
 )
+
+// ---------- "Coming soon" label for things that are not ready: a tooltip shows on hover and on keyboard focus ----------
+export const ComingSoon = ({ children, className, label = 'Coming soon' }) => {
+  const id = useId()
+  return (
+    <span className={cx('relative inline-flex group cursor-not-allowed', className)} tabIndex={0} aria-describedby={id}>
+      <span className='pointer-events-none inline-flex'>{children}</span>
+      <span
+        id={id}
+        role='tooltip'
+        className='pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-2 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow transition-opacity group-hover:opacity-100 group-focus:opacity-100 z-20'
+      >
+        {label}
+        <span className='absolute left-1/2 -translate-x-1/2 top-full border-4 border-transparent border-t-gray-900' aria-hidden='true' />
+      </span>
+    </span>
+  )
+}

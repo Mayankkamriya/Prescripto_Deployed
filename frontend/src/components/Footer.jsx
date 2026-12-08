@@ -1,6 +1,7 @@
 import React from 'react'
 import { assets } from '../assets/assets'
 import { NavLink, useNavigate  } from 'react-router-dom'
+import { ComingSoon } from './ui.jsx'
 
 const Footer = () => {
 
@@ -20,7 +21,7 @@ const Footer = () => {
         {/*--------------- Left side ----------------*/}
         <div>
 
-            <img onClick={handleClick} className='mb-5 w-40 cursor-pointer transition-opacity duration-1500 hover:opacity-80 ' src={assets.logo} alt="" />
+            <img onClick={handleClick} className='mb-5 w-40 cursor-pointer transition-opacity duration-1500 hover:opacity-80 ' src={assets.logo} alt="Prescripto - go to the home page" />
             <p className='w-full md:w-1/2 text-gray-600 leading-6'>Prescripto helps you find trusted doctors and book appointments online in a few taps. Choose a doctor, pick a time that suits you, pay securely and get your confirmation by email.</p>
 
         </div>
@@ -33,7 +34,7 @@ const Footer = () => {
             <li className="hover:text-black" > <NavLink onClick={()=> window.scrollTo({top: 0, behavior: 'smooth' } )} to='/'> HOME </NavLink></li>
             <li className="hover:text-black" > <NavLink onClick={()=> window.scrollTo({top: 0, behavior: 'smooth' } )} to='/about'> ABOUT US </NavLink></li>
             <li className="hover:text-black" > <NavLink onClick={()=> window.scrollTo({top: 0, behavior: 'smooth' } )} to='/contact'> CONTACT US </NavLink></li>                   
-            <li>PRIVACY & POLICY</li>
+            <li><ComingSoon>PRIVACY &amp; POLICY</ComingSoon></li>
 
             </ul>
         </div>

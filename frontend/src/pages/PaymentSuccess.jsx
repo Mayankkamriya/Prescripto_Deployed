@@ -134,7 +134,7 @@ const PaymentStatus = () => {
           <div className="mt-6 text-left">
             <div className="flex items-center gap-3 p-3 rounded-xl bg-indigo-50">
               {summary.doctorImage && (
-                <img src={optimizeImage(summary.doctorImage, 120)} width="48" height="48" alt="" className="w-12 h-12 rounded-full bg-white object-cover" />
+                <img src={optimizeImage(summary.doctorImage, 120)} width="48" height="48" alt={summary.doctorName ? `Photo of ${summary.doctorName}` : "Doctor photo"} className="w-12 h-12 rounded-full bg-white object-cover" />
               )}
               <div className="min-w-0">
                 <p className="font-medium text-gray-900 truncate">{summary.doctorName}</p>

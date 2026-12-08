@@ -126,3 +126,15 @@ export const emailLogQuerySchema = z.object({
   kind: z.enum(['', 'manual', 'booking', 'payment', 'cancel', 'reminder', 'test']).optional(),
   search: z.string().max(60).optional(),
 })
+
+export const doctorListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+  speciality: z.string().max(40).optional(),
+  search: z.string().max(60).optional(),
+  available: z.enum(['', 'true']).optional(),
+  sort: z.enum(['', 'low', 'high']).optional(),
+  exclude: objectId('Doctor').optional(),
+})
+
+export const doctorIdParamSchema = z.object({ id: objectId('Doctor') })

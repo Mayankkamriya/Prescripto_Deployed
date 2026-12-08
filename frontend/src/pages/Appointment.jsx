@@ -3,7 +3,8 @@ import {useNavigate, useParams} from  'react-router-dom'
 import {AppContext} from '../context/AppContext'
 import { assets } from '../assets/assets'
 import RelatedDoctors from '../components/RelatedDoctors'
-import { Button, InlineAlert, PaymentTrust, Skeleton } from '../components/ui.jsx'
+import { Button, ErrorState, InlineAlert, PaymentTrust, Skeleton } from '../components/ui.jsx'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { optimizeImage } from '../utils/image.js'
 import { buildSlots } from '../utils/slots.js'
 import { toast } from 'react-toastify'
@@ -13,10 +14,18 @@ const daysOfWeek = ['SUN','MON','TUE','WED','THU','FRI','SAT']
 
 const Appointment = () => {
   const {docId} = useParams()
-  const {doctors,currencySymbol, backendUrl, token, getDoctorsData, getUserAppointments} = useContext(AppContext)
+  const {fetchDoctor, currencySymbol, backendUrl, token, getUserAppointments} = useContext(AppContext)
   const navigate = useNavigate()
 
-  const docInfo = useMemo(() => doctors.find(doc => doc._id === docId), [doctors, docId])
+  const [docInfo, setDocInfo] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const getDoctorsData = async () => {
+    const result = await fetchDoctor(docId)
+    if (result.success) { setDocInfo(result.doctor); setLoadError('') }
+    else setLoadError(result.message)
+  }
+  useEffect(() => { setDocInfo(null); setLoadError(''); getDoctorsData() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [docId])
+  usePageTitle(docInfo ? `Book ${docInfo.name} (${docInfo.speciality})` : undefined)
   const docSlots = useMemo(() => (docInfo ? buildSlots(docInfo.slots_booked || {}) : []), [docInfo])
 
   const [slotIndex, setslotIndex] = useState(0)
@@ -79,6 +88,8 @@ const Appointment = () => {
     }
   }
 
+  if (loadError && !docInfo) return <ErrorState message={loadError} onRetry={getDoctorsData} />
+
   if (!docInfo) {
     return (
       <div className='flex flex-col sm:flex-row gap-4' aria-busy='true'>
@@ -103,7 +114,7 @@ const Appointment = () => {
   {/*----------------- Doc Info : name, degree, experience -------------------*/}
     <p className='flex items-center gap-2 text-2xl font-medium text-gray-900'>
       {docInfo.name }
-      <img className='w-5' src={assets.verified_icon} alt="" />
+      <img className='w-5' src={assets.verified_icon} alt="Verified" />
     </p>
     <div className='flex items-center gap-2 text-sm mt-1 text-gray-600'>
       <p>{docInfo.degree} - {docInfo.speciality}</p>
@@ -113,7 +124,7 @@ const Appointment = () => {
       {/*----------------- Doctor About-------------------*/}
     <div>
       <p className='flex items-center gap-1 text-sm font-medium text-gray-900 mt-3'>
-        About <img src={assets.info_icon} alt="" />
+        About <img src={assets.info_icon} alt="" aria-hidden="true" />
       </p>
       <p className='text-sm text-gray-500 max-w-[700px] mt-1'>{docInfo.about}</p>
     </div>

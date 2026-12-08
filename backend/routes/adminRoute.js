@@ -11,15 +11,17 @@ import { adminLoginSchema, addDoctorSchema, appointmentIdSchema, listQuerySchema
 
 const adminRouter = express.Router()
 
+const addLimit = rateLimit({ name: 'admin-add-doctor', windowMs: 60 * 60 * 1000, max: 30, message: 'Too many doctors added in a short time, please try again later' })
+const writeLimit = rateLimit({ name: 'admin-write', windowMs: 10 * 60 * 1000, max: 120, message: 'Too many actions, please wait a few minutes' })
 const loginLimit = rateLimit({ name: 'admin-auth', windowMs: 15 * 60 * 1000, max: 8, message: 'Too many attempts, please try again in 15 minutes' })
 
-adminRouter.post('/add-doctor', authAdmin, upload.single('Image'), validate(addDoctorSchema), addDoctor)
+adminRouter.post('/add-doctor', authAdmin, addLimit, upload.single('Image'), validate(addDoctorSchema), addDoctor)
 adminRouter.post('/loginAdmin', loginLimit, validate(adminLoginSchema), loginAdmin)
 adminRouter.post('/all-doctors', authAdmin, allDoctors)
-adminRouter.post('/change-availability', authAdmin, changeAvailablity)
+adminRouter.post('/change-availability', authAdmin, writeLimit, changeAvailablity)
 adminRouter.get('/appointments', authAdmin, validate(listQuerySchema, 'query'), maintenance, appointmentsAdmin)
-adminRouter.post('/cancel-appointment', authAdmin, validate(appointmentIdSchema), appointmentcancel)
-adminRouter.post('/complete-appointment', authAdmin, validate(appointmentIdSchema), appointmentcomplete)
+adminRouter.post('/cancel-appointment', authAdmin, writeLimit, validate(appointmentIdSchema), appointmentcancel)
+adminRouter.post('/complete-appointment', authAdmin, writeLimit, validate(appointmentIdSchema), appointmentcomplete)
 adminRouter.get('/dashboard', authAdmin, adminDashboard)
 adminRouter.get('/analytics', authAdmin, validate(analyticsQuerySchema, 'query'), adminAnalytics)
 

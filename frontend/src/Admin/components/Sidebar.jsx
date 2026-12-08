@@ -14,37 +14,37 @@ const {dToken} = useContext(DoctorContext)
         atoken && <ul className='text-[#515151] mt-5'>
          
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`} to={'/admin-dashbord'}>
-              <img src={assets.home_icon} alt="" />
+              <img src={assets.home_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Dashboard</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/all-appointments'}>
-              <img src={assets.appointment_icon} alt="" />
+              <img src={assets.appointment_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block' >Appointments</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/analytics'}>
-              <img src={assets.list_icon} alt="" />
+              <img src={assets.list_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Analytics</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/add-doctor'}>
-              <img src={assets.add_icon} alt="" />
+              <img src={assets.add_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Add Doctor</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/doctor-list'}>
-              <img src={assets.people_icon} alt="" />
+              <img src={assets.people_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Doctors List</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/email-settings'}>
-              <img src={assets.list_icon} alt="" />
+              <img src={assets.list_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Email settings</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/email-log'}>
-              <img src={assets.list_icon} alt="" />
+              <img src={assets.list_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Email log</p>
           </NavLink>
 
@@ -55,17 +55,17 @@ const {dToken} = useContext(DoctorContext)
         dToken && <ul className='text-[#515151] mt-5'>
          
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`} to={'/doctor-dashboard'}>
-              <img src={assets.home_icon} alt="" />
+              <img src={assets.home_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Dashboard</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/doctor-appointments'}>
-              <img src={assets.appointment_icon} alt="" />
+              <img src={assets.appointment_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Appointments</p>
           </NavLink>
 
           <NavLink className={({isActive})=> `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer ${isActive ? 'bg-[#F2F3FF] border-r-4 border-primary' : ''}`}  to={'/doctor-profile'}>
-              <img src={assets.add_icon} alt="" />
+              <img src={assets.add_icon} alt="" aria-hidden="true" />
               <p className='hidden md:block'>Profile</p>
           </NavLink>
 

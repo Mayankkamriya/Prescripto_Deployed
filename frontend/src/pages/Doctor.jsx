@@ -1,104 +1,95 @@
-import React, { useEffect,useContext, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { AppContext } from '../context/AppContext'
-import Loader from '../components/Loader.jsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Pagination from '../components/Pagination.jsx'
-import { optimizeImage } from '../utils/image.js'
+import { DoctorCard, DoctorCardSkeleton, DoctorGrid } from '../components/DoctorCard.jsx'
+import { EmptyState, ErrorState } from '../components/ui.jsx'
+import { useDoctorList } from '../hooks/useDoctorList.js'
+import { specialityData } from '../assets/assets'
 
+const PAGE_SIZE = 12
+
+// All doctors. Filtering, searching, sorting and paging happen on the server, so only one page is loaded at a time.
+// The state lives in the address (?q=&page=&available=&sort=), so a filtered list can be shared or bookmarked.
 const Doctor = () => {
-  const {speciality} = useParams()
-  const [filterDoc, setFilterDoc ]= useState([])
-  const [page, setPage] = useState(1)
-  const [search, setSearch] = useState('')
-  const [onlyAvailable, setOnlyAvailable] = useState(false)
-  const [sort, setSort] = useState('')
-  const PAGE_SIZE = 12
-  const navigate = useNavigate()
-  const {doctors} = useContext(AppContext)
+  const { speciality } = useParams()
+  const [params, setParams] = useSearchParams()
+  const q = params.get('q') || ''
+  const page = Math.max(1, Number(params.get('page')) || 1)
+  const available = params.get('available') === 'true'
+  const sort = params.get('sort') || ''
 
-  const applyFilter =()=>{
-    setPage(1)
-    setFilterDoc(speciality ? doctors.filter(doc => doc.speciality === speciality) : doctors)
+  const [typed, setTyped] = useState(q)
+  const timer = useRef(null)
+  useEffect(() => { setTyped(q) }, [q])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const update = (changes) => {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries({ page: 1, ...changes })) {
+      if (value === '' || value === false || value == null || (key === 'page' && value === 1)) next.delete(key)
+      else next.set(key, String(value))
+    }
+    setParams(next, { replace: true })
+  }
+  const onSearch = (value) => {
+    setTyped(value)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => update({ q: value.trim() }), 350)
   }
 
-  // search / availability / sort are applied on top of the speciality filter
-  const visibleDocs = filterDoc
-    .filter((d) => (!search || `${d.name} ${d.speciality}`.toLowerCase().includes(search.toLowerCase())) && (!onlyAvailable || d.available))
-    .sort((a, b) => (sort === 'low' ? a.fees - b.fees : sort === 'high' ? b.fees - a.fees : 0))
+  const query = useMemo(() => ({ page, limit: PAGE_SIZE, speciality: speciality || undefined, search: q || undefined, available: available ? 'true' : undefined, sort: sort || undefined }), [page, speciality, q, available, sort])
+  const { doctors, pages, total, loading, error, retry } = useDoctorList(query)
+  const filtered = !!(q || available || sort)
 
-  useEffect(()=>{
-    applyFilter()
-  },[doctors,speciality]
-)
-      
+  const chip = (active) => `shrink-0 whitespace-nowrap px-4 py-2 rounded-full border text-sm transition ${active ? 'bg-primary text-white border-primary' : 'bg-white text-gray-700 border-gray-300 hover:border-primary hover:text-primary'}`
+
   return (
-  <div>
-    <p className='text-gray-600'>Browse through the doctors speciality</p>
-    <div className='flex flex-col sm:flex-row items-start gap-5 mt-5'>
-      <div className='flex flex-col gap-4 text-sm text-gray-600 '>
-        <p onClick={()=>{ if( speciality != 'General physician') {navigate('/doctors/General physician')  }}} className={` w-[94vw] sm:w-auto pl-3 py-1.5 pr-16 border border-gray-300 rounded transition-all cursor-pointer ${speciality === "General physician" ? "bg-indigo-100 text-black" : ""  }  `} >General physician</p>
-        <p onClick={()=>{ if( speciality != 'Pediatricians'){ navigate('/doctors/Pediatricians')  }}} className={` w-[94vw] sm:w-auto pl-3 py-1.5 pr-16 border border-gray-300 rounded transition-all cursor-pointer ${speciality === "Pediatricians" ? "bg-indigo-100 text-black" : ""  }  `} >Pediatricians</p>
-        <p onClick={()=>{ if( speciality != 'Gynecologist') {navigate('/doctors/Gynecologist')  }}} className={` w-[94vw] sm:w-auto pl-3 py-1.5 pr-16 border border-gray-300 rounded transition-all cursor-pointer ${speciality === "Gynecologist" ? "bg-indigo-100 text-black" : ""  }  `} >Gynecologist</p>
-        <p onClick={()=>{ if( speciality != 'Dermatologist') {navigate('/doctors/Dermatologist')  }}} className={` w-[94vw] sm:w-auto pl-3 py-1.5 pr-16 border border-gray-300 rounded transition-all cursor-pointer ${speciality === "Dermatologist" ? "bg-indigo-100 text-black" : ""  }  `} >Dermatologist</p>
-        <p onClick={()=>{ if( speciality != 'Neurologist') {navigate('/doctors/Neurologist')  }}} className={` w-[94vw] sm:w-auto pl-3 py-1.5 pr-16 border border-gray-300 rounded transition-all cursor-pointer ${speciality === "Neurologist" ? "bg-indigo-100 text-black" : ""  }  `} >Neurologist</p>
-        <p onClick={()=>{ if( speciality != 'Gastroenterologist') {navigate('/doctors/Gastroenterologist')  }}} className={` w-[94vw] sm:w-auto pl-3 py-1.5 pr-16 border border-gray-300 rounded transition-all cursor-pointer ${speciality === "Gastroenterologist" ? "bg-indigo-100 text-black" : ""  }  `} >Gastroenterologist</p>
+    <div>
+      <h1 className='text-2xl sm:text-3xl font-semibold text-gray-900'>{speciality ? `${speciality} doctors` : 'All doctors'}</h1>
+      <p className='mt-1 text-gray-600'>Choose a speciality, pick a doctor and book a time that suits you.</p>
+
+      <nav aria-label='Specialities' className='mt-5 -mx-1 px-1 flex gap-2 overflow-x-auto pb-2'>
+        <Link to='/doctor' className={chip(!speciality)}>All</Link>
+        {specialityData.map((item) => (
+          <Link key={item.speciality} to={`/doctors/${item.speciality}`} className={chip(speciality === item.speciality)} aria-current={speciality === item.speciality ? 'page' : undefined}>{item.speciality}</Link>
+        ))}
+      </nav>
+
+      <div className='mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3'>
+        <input
+          type='search' value={typed} onChange={(e) => onSearch(e.target.value)} maxLength={60}
+          placeholder='Search by doctor name' aria-label='Search doctors'
+          className='border border-gray-300 rounded-lg px-3 py-2 text-sm w-full sm:w-72 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-primary'
+        />
+        <label className='flex items-center gap-2 text-sm text-gray-700'>
+          <input type='checkbox' checked={available} onChange={(e) => update({ available: e.target.checked })} className='w-4 h-4' /> Available only
+        </label>
+        <select value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label='Sort doctors' className='border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white'>
+          <option value=''>Sort by</option>
+          <option value='low'>Fees: low to high</option>
+          <option value='high'>Fees: high to low</option>
+        </select>
+        {filtered && <button type='button' onClick={() => { setTyped(''); setParams(new URLSearchParams(), { replace: true }) }} className='text-sm text-primary underline text-left'>Clear filters</button>}
       </div>
-    
-{
-  doctors.length === 0 ? ( // Show loader while loading
-    <div className="flex justify-center items-center h-96 w-full ">
-      <Loader />
-    </div>
-  ) : (
-    <div className="w-full">
-    <div className='flex flex-wrap items-center gap-2 mb-4'>
-      <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} maxLength={60} placeholder='Search doctor or speciality' className='border rounded px-3 py-1.5 text-sm w-full sm:w-64' />
-      <label className='flex items-center gap-1 text-sm text-gray-600'>
-        <input type='checkbox' checked={onlyAvailable} onChange={(e) => { setOnlyAvailable(e.target.checked); setPage(1) }} /> Available only
-      </label>
-      <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1) }} className='border rounded px-3 py-1.5 text-sm'>
-        <option value=''>Sort by</option>
-        <option value='low'>Fees: low to high</option>
-        <option value='high'>Fees: high to low</option>
-      </select>
-    </div>
-    <div className="w-full grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 gap-y-6">
-      {visibleDocs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
-        <div
-          onClick={() => navigate(`/my-appointment/${item._id}`)}
-          className="border border-blue-200 rounded-xl overflow-hidden cursor-pointer hover:translate-y-[-10px] transition-all duration-500"
-          key={item._id}
-        >
-          <img className="bg-blue-50" src={optimizeImage(item.image, 400)} width="400" height="400" loading="lazy" decoding="async" alt={item.name} />
-          <div className="p-4">
-            <div
-              className={`flex items-center gap-2 text-sm text-center ${
-                item.available ? "text-green-700" : "text-gray-500"
-              }`}
-            >
-              <p
-                className={`w-2 h-2 ${
-                  item.available ? "bg-green-500" : "bg-gray-500"
-                } rounded-full`}
-              ></p>
-              <p>{item.available ? "Available" : "Not Available"}</p>
+
+      <div className='mt-6' aria-busy={loading}>
+        {loading && doctors.length === 0 ? (
+          <DoctorGrid>{Array.from({ length: 8 }, (_, i) => <DoctorCardSkeleton key={i} />)}</DoctorGrid>
+        ) : error && doctors.length === 0 ? (
+          <ErrorState message={error} onRetry={retry} />
+        ) : doctors.length === 0 ? (
+          <EmptyState title='No doctors found' text={filtered ? 'Try a different name or clear the filters.' : 'There are no doctors in this speciality yet.'} />
+        ) : (
+          <>
+            <p className='mb-3 text-sm text-gray-500'>{total} {total === 1 ? 'doctor' : 'doctors'}</p>
+            <div className={`transition-opacity ${loading ? 'opacity-60' : ''}`}>
+              <DoctorGrid>{doctors.map((d) => <DoctorCard key={d._id} doctor={d} />)}</DoctorGrid>
             </div>
-            <p className="text-gray-900 max-sm:text-[16px] text-lg font-medium">{item.name}</p>
-            <p className="text-gray-600 text-sm">{item.speciality}</p>
-          </div>
-        </div>
-      ))}
+            <Pagination page={page} pages={pages} onPageChange={(p) => { update({ page: p }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+          </>
+        )}
+      </div>
     </div>
-    {visibleDocs.length === 0 && <p className="text-gray-500 py-10 text-center">No doctors found.</p>}
-    <Pagination page={page} pages={Math.ceil(visibleDocs.length / PAGE_SIZE)} onPageChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
-    </div>
-  )
-}
-
-
-    </div>
-
-  </div>
   )
 }
 

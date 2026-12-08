@@ -2,7 +2,7 @@ import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
-import { getPagination, pageInfo, encodeData, buildAppointmentFilter, nearbySlotDates } from '../utils/helpers.js'
+import { getPagination, pageInfo, encodeData, buildAppointmentFilter, nearbySlotDates, escapeRegex } from '../utils/helpers.js'
 import { cancelAppointmentAtomic } from '../services/appointmentService.js'
 import { withDetails } from '../services/appointmentView.js'
 
@@ -22,25 +22,70 @@ const changeAvailablity = async (req, res) => {
   }
 }
 
-// public doctors list (all doctors, the website paginates it on screen).
-// Each doctor gets `slots_booked` built from the active appointments of the coming days,
-// so the slot picker works without a second copy of the data stored on the doctor.
+// The slot picker needs to know which times are taken: build `slots_booked` from the active appointments of the
+// coming days, only for the doctors asked for (so the list does not scan everybody's appointments).
+const withBookedSlots = async (doctors) => {
+  const ids = doctors.map((d) => String(d._id))
+  const booked = ids.length
+    ? await appointmentModel.aggregate([
+        { $match: { cancelled: false, docId: { $in: ids }, slotDate: { $in: nearbySlotDates(-1, 8) } } },
+        { $group: { _id: { docId: '$docId', slotDate: '$slotDate' }, times: { $push: '$slotTime' } } },
+      ])
+    : []
+  const slotsByDoctor = {}
+  for (const row of booked) {
+    slotsByDoctor[row._id.docId] = slotsByDoctor[row._id.docId] || {}
+    slotsByDoctor[row._id.docId][row._id.slotDate] = row.times
+  }
+  doctors.forEach((doctor) => { doctor.slots_booked = slotsByDoctor[String(doctor._id)] || {} })
+  return doctors
+}
+
+// public doctors list.
+// With ?limit= it is paged and filtered on the server (speciality, search, available=true, sort=low|high, exclude=id)
+// and sends only what a card needs, so a page loads quickly however many doctors exist.
+// Without ?limit it returns everything with slots, as before (kept so an older website version keeps working).
 const doctorList = async (req, res) => {
   try {
-    const doctors = await doctorModel.find({}).select(['-password', '-email', '-slots_booked']).lean()
-
-    const booked = await appointmentModel.aggregate([
-      { $match: { cancelled: false, slotDate: { $in: nearbySlotDates(-1, 8) } } },
-      { $group: { _id: { docId: '$docId', slotDate: '$slotDate' }, times: { $push: '$slotTime' } } },
-    ])
-    const slotsByDoctor = {}
-    for (const row of booked) {
-      slotsByDoctor[row._id.docId] = slotsByDoctor[row._id.docId] || {}
-      slotsByDoctor[row._id.docId][row._id.slotDate] = row.times
+    if (!req.query.limit) {
+      const doctors = await doctorModel.find({}).select(['-password', '-email', '-slots_booked']).lean()
+      await withBookedSlots(doctors)
+      return res.json({ success: true, data: encodeData(doctors) })
     }
-    doctors.forEach((doctor) => { doctor.slots_booked = slotsByDoctor[String(doctor._id)] || {} })
 
-    res.json({ success: true, data: encodeData(doctors) });
+    const { page, limit, skip } = getPagination(req.query, 12)
+    const { speciality, search, available, sort, exclude } = req.query
+    const filter = {}
+    if (speciality) filter.speciality = String(speciality)
+    if (available === 'true') filter.available = true
+    if (exclude) filter._id = { $ne: exclude }
+    if (search) {
+      const rx = new RegExp(escapeRegex(String(search).slice(0, 60)), 'i')
+      filter.$or = [{ name: rx }, { speciality: rx }]
+    }
+    const order = sort === 'low' ? { fees: 1, _id: 1 } : sort === 'high' ? { fees: -1, _id: 1 } : { _id: 1 }
+
+    const [doctors, total] = await Promise.all([
+      doctorModel.find(filter).sort(order).skip(skip).limit(limit).select('name image speciality available fees experience degree').lean(),
+      doctorModel.countDocuments(filter),
+    ])
+
+    // the same list is requested by many visitors, so the CDN may serve it for a short while
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120')
+    res.json({ success: true, data: encodeData(doctors), ...pageInfo(total, page, limit) })
+  } catch (error) {
+    console.log(error)
+    res.json({ success: false, message: error.message })
+  }
+}
+
+// one doctor with the booked slots of the coming days (used by the booking page; never cached because slots change)
+const doctorById = async (req, res) => {
+  try {
+    const doctor = await doctorModel.findById(req.params.id).select(['-password', '-email', '-slots_booked']).lean()
+    if (!doctor) return res.json({ success: false, message: 'Doctor not found' })
+    await withBookedSlots([doctor])
+    res.json({ success: true, data: encodeData(doctor) })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })
@@ -186,7 +231,7 @@ const updateDoctorProfile = async (req, res) => {
   }
 }
 
-export {changeAvailablity,doctorList, loginDoctor,
+export {changeAvailablity,doctorList, doctorById, loginDoctor,
    appointmentsDoctors, appointmentComplete,
    appointmentCancel, doctorDashboard, doctorProfile,
    updateDoctorProfile }

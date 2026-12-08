@@ -49,7 +49,7 @@ import { DoctorContext } from '../context/DoctorContext'
         <img 
         // onClick={()=>{navigate('/admin-dashbord')}} 
         onClick={handleLogoClick}
-        className='w-36 sm:w-40 cursor-pointer' src={assets.admin_logo} alt="" />
+        className='w-36 sm:w-40 cursor-pointer' src={assets.admin_logo} alt="Prescripto admin panel - go to the dashboard" />
         <p className='border px-2.5 py-0 rounded-full bordedr-gray-500 text-gray-600'>{atoken ? 'Admin' : 'Doctor'}</p>
       </div>
       <button onClick={logout} className='bg-primary text-white text-sm px-10 py-2 rounded-full'>Logout</button>

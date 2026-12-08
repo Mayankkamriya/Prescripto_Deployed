@@ -1,27 +1,24 @@
-import React from 'react'
-import { specialityData } from '../assets/assets'
 import { Link } from 'react-router-dom'
+import { specialityData } from '../assets/assets'
+import SectionHeading from './SectionHeading.jsx'
 
-const SpecialityMenu = () => {
-  return (
-    <div className='flex flex-col items-center gap-4 py-16 text-gray-800' id='speciality'>
-        <h1 className='text-3xl font-medium'>Find by Speciality</h1>
-        <p className='sm:w-1/3 text-center text-sm'>Simply browser through our extensive list of trusted doctors,schedule<br />
-        your appointment hassle-free</p>
-    
-    <div className='flex sm:justify-center gap-4 pt-5 w-full overflow-scroll'>
-        {specialityData.map((item,index)=>(
-            <Link onClick={()=> window.scrollTo({top: 0, behavior: 'smooth' } )} className='flex flex-col items-center text-xs cursor-pointer flex-shrink-0 hover:translate-y-[-10px] transition-all duration-500' key={index} to={`/doctors/${item.speciality}`}>
-            <img className='w-16 sm:w-24 mb-2' src={item.image} alt="" />
-            <p>{item.speciality}</p>
-            </Link>
-        ))}
+const SpecialityMenu = () => (
+  <section id='speciality' className='py-14' aria-labelledby='speciality-title'>
+    <SectionHeading title='Find a doctor by speciality' text='Pick the kind of care you need and see the doctors who offer it.' />
+    <div className='mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4'>
+      {specialityData.map((item) => (
+        <Link
+          key={item.speciality}
+          to={`/doctors/${item.speciality}`}
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className='flex flex-col items-center gap-2 bg-white border border-indigo-100 rounded-2xl p-4 text-sm text-gray-800 text-center transition hover:border-primary hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
+        >
+          <img className='w-16 sm:w-20' src={item.image} width='96' height='96' loading='lazy' decoding='async' alt={`${item.speciality} icon`} />
+          <span>{item.speciality}</span>
+        </Link>
+      ))}
     </div>
-    
-    
-    
-    </div>
-  )
-}
+  </section>
+)
 
 export default SpecialityMenu

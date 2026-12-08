@@ -1,58 +1,31 @@
-import { optimizeImage } from '../utils/image.js'
-import React, { useContext, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AppContext } from '../context/AppContext'
-import Loader from './Loader';
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import SectionHeading from './SectionHeading.jsx'
+import { DoctorCard, DoctorCardSkeleton, DoctorGrid } from './DoctorCard.jsx'
+import { ErrorState } from './ui.jsx'
+import { useDoctorList } from '../hooks/useDoctorList.js'
 
+// The first doctors on the home page: only the few that are shown are loaded, not the whole list.
 const TopDoctors = () => {
-const {doctors} = useContext(AppContext)
-const navigate = useNavigate()
-
-const [loading, setLoading] = useState(true);
-const [doctorsToShow, setDoctorsToShow] = useState([]);
-
-useEffect(() => {
-        if(doctors.length>0){
-        const doctorsSubset = window.innerWidth < 640 ? doctors.slice(0, 5) : doctors.slice(0, 10);
-        setDoctorsToShow(doctorsSubset);
-        setLoading(false);
-        }
-  }, [doctors]);
+  const limit = useMemo(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 6 : 10), [])
+  const { doctors, loading, error, retry } = useDoctorList(useMemo(() => ({ limit }), [limit]))
 
   return (
-    <div className='flex flex-col items-center gap-4 mt-0 mb-16 text-gray-900 md:mx-10'>
-        <h1 className='text-3xl font-medium'>Top Doctors to Book</h1>
-        <p className='sm:w-1/3 text-center text-sm'>Simply browse through our extensive list of trusted doctors.</p>
-        
-        {
-            loading ? (
-                <div className='flex justify-center items-center h-96'>
-                    <Loader/>
-                </div>
-            ) : (
-        
-        <div className='w-full grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 pt-5 gap-y-6 px-3 sm:px-0'>
-            {doctorsToShow.map((item,index)=>( 
-            <div onClick={()=>{ navigate(`/my-appointment/${item._id}`);  window.scrollTo({top: 0, behavior: 'smooth' } ) }} className='border border-blue-200 rounded-xl overflow-hidden cursor-pointer hover:translate-y-[-10px] tranition-all duration-500' key={index}>
-                <img className='bg-blue-50' src={optimizeImage(item.image, 400)} width='400' height='400' loading='lazy' decoding='async' alt={item.name} />
-                <div className='p-4'>
-                    <div className= {`flex items-center gap-2 text-sm text-center  ${item.available ? 'text-green-700 max-sm:text-[13px] ' : 'text-gray-500 max-sm:text-[13px]' }`}>  
-                        <p className={`w-2 h-2 ${item.available ? 'bg-green-500' : 'bg-gray-500' } rounded-full`}></p>
-                        <p>{item.available ? 'Available' : 'Not Available' }</p>
-                    </div> 
-                <p className='text-gray-900 max-sm:text-[16px] text-lg font-medium' >{item.name}</p>
-                <p className='text-gray-600 text-sm'>{item.speciality}</p>
-                </div>
-            </div>
-            ))}
-        </div>
-        )
-    }
-     { !loading && (
-           <button onClick={()=>{navigate('/doctor');  window.scrollTo({top: 0, behavior: 'smooth' } ) }} 
-        className='bg-blue border text-gray-600 px-12 py-3 rounded-full mt-10 transition-all duration-300 hover:bg-primary hover:text-white hover:scale-105 focus:bg-primary active:bg-primary'>All Doctors</button>
-     )} 
-    </div>
+    <section className='my-16 md:mx-10' aria-labelledby='top-doctors'>
+      <SectionHeading title='Top doctors to book' text='Trusted doctors you can book in a few taps.' />
+      <div className='mt-8'>
+        {loading && doctors.length === 0 ? (
+          <DoctorGrid>{Array.from({ length: Math.min(limit, 5) }, (_, i) => <DoctorCardSkeleton key={i} />)}</DoctorGrid>
+        ) : error && doctors.length === 0 ? (
+          <ErrorState message={error} onRetry={retry} />
+        ) : (
+          <DoctorGrid>{doctors.map((d) => <DoctorCard key={d._id} doctor={d} />)}</DoctorGrid>
+        )}
+      </div>
+      <div className='mt-8 text-center'>
+        <Link to='/doctor' onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className='inline-flex items-center justify-center rounded-full border border-primary text-primary px-10 py-3 text-sm font-medium hover:bg-primary hover:text-white transition'>See all doctors</Link>
+      </div>
+    </section>
   )
 }
 

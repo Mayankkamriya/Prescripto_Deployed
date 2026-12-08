@@ -7,13 +7,6 @@ const AppContextProvider =(props) =>{
 
     const currencySymbol ='₹'
     const backendUrl = import.meta.env.VITE_BACKEND_URL
-    // the doctors seen last time are shown at once while fresh data loads, so pages do not wait on a slow server
-    const [doctors,setDoctors] = useState(() => {
-        try {
-            const cached = JSON.parse(localStorage.getItem('doctorsCache') || 'null')
-            return cached && Date.now() - cached.at < 24 * 3600 * 1000 && Array.isArray(cached.data) ? cached.data : []
-        } catch { return [] }
-    })
     const [token, setToken] = useState( localStorage.getItem('token')?localStorage.getItem('token'): false)
 
     const [userData, setUserData] = useState(false)
@@ -23,20 +16,29 @@ const AppContextProvider =(props) =>{
     const [appointmentPage, setAppointmentPage] = useState({ page: 1, pages: 1, total: 0 })
     const appointmentFilters = useRef({ search: '', status: '' })
 
-const getDoctorsData = async() =>{
-    try {
-        const {data} = await axios.get(backendUrl + '/api/doctor/list')
-        if (data.success) {
-            const list = JSON.parse(atob(data.data))
-            setDoctors(list)
-            try { localStorage.setItem('doctorsCache', JSON.stringify({ at: Date.now(), data: list })) } catch { /* storage full or blocked: not needed */ }
-        } else {
-            toast.error(data.message)
-        }
+// The server sends lists as base64 text. This reads it back (UTF-8 safe, so names with accents or the rupee sign are fine).
+const decode = (raw) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))))
+const failure = (error) => ({ success: false, message: error.response?.data?.message || 'We could not reach the server. Check your connection and try again.' })
 
+// One page of doctors. params: { page, limit, speciality, search, available, sort, exclude }
+const fetchDoctors = async (params = {}) => {
+    try {
+        const { data } = await axios.get(backendUrl + '/api/doctor/list', { params })
+        if (!data.success) return { success: false, message: data.message || 'Could not load the doctors' }
+        return { success: true, doctors: decode(data.data), page: data.page, pages: data.pages, total: data.total }
     } catch (error) {
-        console.log(error)
-        toast.error(error.message)
+        return failure(error)
+    }
+}
+
+// One doctor with the booked slots of the coming days (the booking page and rescheduling need these fresh).
+const fetchDoctor = async (id) => {
+    try {
+        const { data } = await axios.get(`${backendUrl}/api/doctor/by-id/${id}`)
+        if (!data.success) return { success: false, message: data.message || 'Could not load this doctor' }
+        return { success: true, doctor: decode(data.data) }
+    } catch (error) {
+        return failure(error)
     }
 }
 
@@ -87,7 +89,6 @@ const getUserAppointments = async (page = 1, filters, limit = 5) =>{
       if (data.success) {
         toast.success(data.message)
         getUserAppointments(appointmentPage.page)
-        getDoctorsData()
       }
       return data
     } catch (error) {
@@ -104,7 +105,6 @@ const getUserAppointments = async (page = 1, filters, limit = 5) =>{
         toast.success(data.message)
         getUserAppointments(appointmentPage.page)
       }
-      getDoctorsData() // slots changed (or somebody took the one we wanted)
       return data
     } catch (error) {
       console.log(error)
@@ -113,16 +113,12 @@ const getUserAppointments = async (page = 1, filters, limit = 5) =>{
   }
 
 
-const value={ doctors, currencySymbol,
+const value={ fetchDoctors, fetchDoctor, currencySymbol,
     backendUrl, token ,setToken,
     userData, setUserData, loadUserProfileData,
-    getDoctorsData, getUserAppointments, appointments,
+    getUserAppointments, appointments,
     setAppointments, cancelAppointment, rescheduleAppointment,
     appointmentsLoading, appointmentsError, appointmentPage }
-
-useEffect(()=>{
-    getDoctorsData()
-},[])
 
 useEffect(()=>{
     if (token) {

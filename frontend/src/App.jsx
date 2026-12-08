@@ -1,6 +1,7 @@
 
-import React, { useContext, lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import React, { useContext, useEffect, lazy, Suspense } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import { titleFor } from './utils/pageTitle';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -37,12 +38,20 @@ import Footer from './components/Footer';
 import PageTransition from './components/PageTransition';
 const PaymentSuccess = lazy(() => import('./pages/PaymentSuccess'));
 
+// keeps the browser tab title in step with the screen
+const PageTitle = () => {
+  const { pathname } = useLocation()
+  useEffect(() => { document.title = titleFor(pathname) }, [pathname])
+  return null
+}
+
 const App = () => {
   const { atoken } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
 
   return (
     <>
+      <PageTitle />
       <ToastContainer />
       {atoken || dToken ? (
         <div className="bg-[#F8F9FD]">

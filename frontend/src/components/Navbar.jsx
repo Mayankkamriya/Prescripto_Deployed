@@ -155,8 +155,8 @@ token && userData ? (<div>
               aria-label="Account menu"
               className="flex items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
-              <img className="w-8 h-8 rounded-full object-cover" src={userData.image} alt="" />
-              <img className={`w-2.5 transition-transform ${showProfile ? 'rotate-180' : ''}`} src={assets.dropdown_icon} alt="" />
+              <img className="w-8 h-8 rounded-full object-cover" src={userData.image} alt="Your profile picture" />
+              <img className={`w-2.5 transition-transform ${showProfile ? 'rotate-180' : ''}`} src={assets.dropdown_icon} alt="" aria-hidden="true" />
             </button>
 
             {showProfile && (
