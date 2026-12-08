@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { AdminContext } from '../../context/AdminContext'
 import Pagination from '../../../components/Pagination.jsx'
-import { Badge, EmptyState, ErrorState, Skeleton } from '../../../components/ui.jsx'
+import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../../../components/ui.jsx'
 
 const PAGE_SIZE = 20
 const KIND = { manual: 'Email button', test: 'Test email', booking: 'Booking', payment: 'Payment', cancel: 'Cancellation', reminder: 'Reminder' }
@@ -28,6 +28,19 @@ const EmailLog = () => {
   const [error, setError] = useState('')
   const [filters, setFilters] = useState({ search: '', status: '', by: '', kind: '' })
   const timer = useRef(null)
+  const [preview, setPreview] = useState(null) // { entry, html, loading, error }
+
+  const openPreview = async (entry) => {
+    setPreview({ entry, html: '', loading: true, error: '' })
+    const data = await apiCall('get', `/api/admin/email-log/${entry._id}`)
+    setPreview({ entry, html: data.html || '', loading: false, error: data.success ? (data.html ? '' : 'This email was sent before previews existed, so there is nothing to show.') : data.message })
+  }
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (e) => { if (e.key === 'Escape') setPreview(null) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [preview])
 
   const load = async (page = 1, f = filters) => {
     setLoading(true)
@@ -53,6 +66,7 @@ const EmailLog = () => {
     <div className='flex flex-col items-start gap-1'>
       <Badge tone={STATUS_TONE[m.status] || 'gray'}>{STATUS_TEXT[m.status] || m.status}</Badge>
       {m.error && <span className='text-xs text-red-600 break-words'>{m.error}</span>}
+      <button type='button' onClick={() => openPreview(m)} className='text-xs text-primary underline'>Preview</button>
     </div>
   )
   const about = (m) => [m.patientName && `Patient: ${m.patientName}`, m.doctorName && `Doctor: ${m.doctorName}`].filter(Boolean).join(' · ')
@@ -126,6 +140,23 @@ const EmailLog = () => {
       <div className={`bg-white border rounded-xl overflow-hidden transition-opacity ${loading && logs.length > 0 ? 'opacity-60' : ''}`} aria-busy={loading}>{body}</div>
       <p className='mt-2 text-xs text-gray-500'>{pageInfo.total} {pageInfo.total === 1 ? 'email' : 'emails'}</p>
       <Pagination page={pageInfo.page} pages={pageInfo.pages} onPageChange={(p) => load(p)} />
+
+      {preview && (
+        <div className='fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3 sm:p-4' onMouseDown={(e) => { if (e.target === e.currentTarget) setPreview(null) }}>
+          <div role='dialog' aria-modal='true' aria-label='Email preview' className='w-full max-w-2xl max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-xl overflow-hidden'>
+            <div className='px-5 py-4 border-b'>
+              <p className='font-medium text-gray-900 break-words'>{preview.entry.subject}</p>
+              <p className='text-xs text-gray-500 mt-1 break-all'>To: {preview.entry.to} · {when(preview.entry.at).date}, {when(preview.entry.at).time}</p>
+            </div>
+            <div className='flex-1 min-h-[300px] bg-gray-100'>
+              {preview.loading ? <div className='p-5'><Skeleton className='h-64 w-full' /></div>
+                : preview.error ? <p className='p-5 text-sm text-red-600'>{preview.error}</p>
+                : <iframe title='Email preview' srcDoc={preview.html} sandbox='' className='w-full h-[60vh] bg-white' />}
+            </div>
+            <div className='px-5 py-3 border-t flex justify-end'><Button variant='neutral' onClick={() => setPreview(null)}>Close</Button></div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

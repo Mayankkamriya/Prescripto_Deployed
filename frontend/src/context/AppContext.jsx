@@ -7,7 +7,13 @@ const AppContextProvider =(props) =>{
 
     const currencySymbol ='₹'
     const backendUrl = import.meta.env.VITE_BACKEND_URL
-    const [doctors,setDoctors] = useState([])
+    // the doctors seen last time are shown at once while fresh data loads, so pages do not wait on a slow server
+    const [doctors,setDoctors] = useState(() => {
+        try {
+            const cached = JSON.parse(localStorage.getItem('doctorsCache') || 'null')
+            return cached && Date.now() - cached.at < 24 * 3600 * 1000 && Array.isArray(cached.data) ? cached.data : []
+        } catch { return [] }
+    })
     const [token, setToken] = useState( localStorage.getItem('token')?localStorage.getItem('token'): false)
 
     const [userData, setUserData] = useState(false)
@@ -21,7 +27,9 @@ const getDoctorsData = async() =>{
     try {
         const {data} = await axios.get(backendUrl + '/api/doctor/list')
         if (data.success) {
-            setDoctors(JSON.parse(atob(data.data)));
+            const list = JSON.parse(atob(data.data))
+            setDoctors(list)
+            try { localStorage.setItem('doctorsCache', JSON.stringify({ at: Date.now(), data: list })) } catch { /* storage full or blocked: not needed */ }
         } else {
             toast.error(data.message)
         }

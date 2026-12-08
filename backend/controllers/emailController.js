@@ -5,7 +5,7 @@ import siteSettingsModel from '../models/siteSettingsModel.js'
 import { escapeRegex } from '../utils/helpers.js'
 import { consumeQuota } from '../middlewares/rateLimit.js'
 import { encryptSecret, decryptSecret, isValidAppPassword, cleanAppPassword, verifyGmail, invalidateMailer } from '../services/mailer.js'
-import { sendEmail, sendCustomEmail } from '../services/emailService.js'
+import { sendEmail, sendCustomEmail, layout } from '../services/emailService.js'
 
 // ---------------------------------------------------------------- email settings (admin) ----------------------------------------------------------------
 
@@ -86,7 +86,7 @@ export const sendTestEmail = async (req, res) => {
     const result = await sendEmail({
       to, kind: 'test', by: 'admin', byName: 'Admin',
       subject: 'Test email from Prescripto',
-      html: (brand) => `<div style="font-family:Arial,sans-serif"><h2 style="color:#5061ff">It works</h2><p>This is a test email. Your site can now send emails to patients and doctors from this address.</p><p style="color:#9ca3af;font-size:12px">${brand}</p></div>`,
+      html: layout('It works', '<p>This is a test email. Your site can now send emails to patients and doctors from this address.</p>'),
     })
     if (result.ok) return res.json({ success: true, message: `Test email sent to ${to}` })
     res.json({ success: false, message: result.error || 'The test email could not be sent' })
@@ -111,13 +111,23 @@ export const getEmailLog = async (req, res) => {
       filter.$or = [{ to: rx }, { subject: rx }, { byName: rx }, { patientName: rx }, { doctorName: rx }]
     }
     const [logs, total] = await Promise.all([
-      emailLogModel.find(filter).sort({ at: -1 }).skip((page - 1) * limit).limit(limit).select('-__v').lean(),
+      emailLogModel.find(filter).sort({ at: -1 }).skip((page - 1) * limit).limit(limit).select('-__v -html').lean(), // the body is loaded only when the admin opens a preview
       emailLogModel.countDocuments(filter),
     ])
     res.json({ success: true, logs, page, pages: Math.max(1, Math.ceil(total / limit)), total })
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: 'Could not load the email log' })
+  }
+}
+
+export const getEmailLogPreview = async (req, res) => {
+  try {
+    const entry = await emailLogModel.findById(req.params.id).select('html subject to at').lean()
+    if (!entry) return res.json({ success: false, message: 'This email is no longer in the log' })
+    res.json({ success: true, html: entry.html || '', subject: entry.subject, to: entry.to, at: entry.at })
+  } catch (error) {
+    res.json({ success: false, message: 'Could not load the preview' })
   }
 }
 

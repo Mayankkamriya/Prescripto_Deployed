@@ -4,14 +4,14 @@ import { sendEmailAsDoctor } from '../controllers/emailController.js'
 import authDoctor from '../middlewares/authDoctor.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'
-import maintenance from '../middlewares/maintenance.js'
+import { lightMaintenance } from '../middlewares/maintenance.js'
 import { loginSchema, appointmentIdSchema, doctorUpdateProfileSchema, listQuerySchema, sendEmailSchema } from '../validators/schemas.js'
 
 const doctorRouter = express.Router()
 
 const authLimit = rateLimit({ name: 'doctor-auth', windowMs: 15 * 60 * 1000, max: 15, message: 'Too many attempts, please try again in 15 minutes' })
 
-doctorRouter.get('/list', maintenance, doctorList)
+doctorRouter.get('/list', lightMaintenance, doctorList)
 doctorRouter.post('/login', authLimit, validate(loginSchema), loginDoctor)
 doctorRouter.get('/appointments', authDoctor, validate(listQuerySchema, 'query'), appointmentsDoctors)
 doctorRouter.post('/complete-appointment', authDoctor, validate(appointmentIdSchema), appointmentComplete)

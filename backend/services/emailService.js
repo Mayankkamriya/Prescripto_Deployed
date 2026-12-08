@@ -28,6 +28,9 @@ export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'syst
 
   if (!looksLikeEmail(recipient)) return { ok: false, skipped: true, error: 'No valid email address' } // nothing worth logging
 
+  const content = html(BRAND) // the exact email, kept in the log so the admin can preview it
+  base.html = content.slice(0, 40000)
+
   const { mailer, reason } = await getMailer()
   if (!mailer) {
     await log({ ...base, status: 'skipped', error: reason })
@@ -42,7 +45,7 @@ export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'syst
   }
 
   try {
-    await mailer.transport.sendMail({ from: mailer.from, to: recipient, subject: oneLine(subject), html: html(mailer.brand), replyTo: replyTo || undefined })
+    await mailer.transport.sendMail({ from: mailer.from, to: recipient, subject: oneLine(subject), html: content, replyTo: replyTo || undefined })
     await log({ ...base, status: 'sent' })
     return { ok: true }
   } catch (error) {
@@ -55,14 +58,36 @@ export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'syst
 
 const slotText = (a) => `${String(a.slotDate || '').replace(/_/g, '/')} at ${a.slotTime}`
 
-const layout = (title, body) => (brand) =>
-  `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e5e7eb;border-radius:8px;padding:24px">
-     <h2 style="color:#5061ff;margin-top:0">${esc(title)}</h2>${body}
-     <p style="color:#9ca3af;font-size:12px;margin-top:24px">${esc(brand)}</p></div>`
+// ---- branding: every email uses this one template (Prescripto header, content card, footer) ----
+const BRAND = 'Prescripto'
+const COLOR = '#5061ff'
+const siteUrl = () => String(process.env.FRONTEND_URL || '').replace(/\/+$/, '')
+const appointmentsLink = (label) => (siteUrl() ? { label, url: `${siteUrl()}/my-appointment` } : null)
 
+export const layout = (title, body, cta) => () =>
+  `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f3f4f8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f8;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;color:#374151">
+<tr><td style="background:${COLOR};padding:22px 28px">
+  <span style="font-size:24px;font-weight:700;color:#ffffff;letter-spacing:.3px">&#10022; ${BRAND}</span><br>
+  <span style="font-size:12px;color:#e0e4ff">Book doctor appointments online</span>
+</td></tr>
+<tr><td style="padding:28px">
+  <h2 style="margin:0 0 14px;font-size:20px;color:#111827">${esc(title)}</h2>
+  <div style="font-size:15px;line-height:1.6">${body}</div>
+  ${cta ? `<p style="margin:24px 0 4px"><a href="${esc(cta.url)}" style="background:${COLOR};color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:999px;font-weight:bold;font-size:14px;display:inline-block">${esc(cta.label)}</a></p>` : ''}
+</td></tr>
+<tr><td style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px 28px;font-size:12px;color:#9ca3af;line-height:1.5">
+  ${BRAND} &middot; Trusted doctors, simple booking.<br>
+  ${siteUrl() ? `<a href="${esc(siteUrl())}" style="color:#9ca3af">${esc(siteUrl().replace(/^https?:\/\//, ''))}</a><br>` : ''}
+  This email was sent by ${BRAND}. Please do not share it if it contains personal details.
+</td></tr>
+</table></td></tr></table></body></html>`
+
+const row = (label, value) => `<tr><td style="padding:6px 0;color:#6b7280;width:90px">${label}</td><td style="padding:6px 0;color:#111827;font-weight:bold">${esc(value)}</td></tr>`
 const details = (a) =>
-  `<p><b>Doctor:</b> ${esc(a.docData?.name)}<br><b>Patient:</b> ${esc(a.userData?.name)}<br>
-   <b>When:</b> ${esc(slotText(a))}<br><b>Fees:</b> ₹${esc(a.amount)}</p>`
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f6ff;border-radius:8px;padding:10px 16px;margin:12px 0;font-size:14px">
+   ${row('Doctor', a.docData?.name)}${row('Patient', a.userData?.name)}${row('When', slotText(a))}${row('Fees', `\u20B9${a.amount}`)}</table>`
 
 const send = (a, to, subject, kind, html) => sendEmail({ to, subject, html, kind, appointmentId: a._id, context: { patientName: a.userData?.name, doctorName: a.docData?.name } })
 
@@ -74,13 +99,13 @@ const copyToSite = async (a, subject, kind, html) => {
 
 // the slot is reserved but not paid yet
 export const notifyBookingReserved = async (a) => {
-  const html = layout('Slot reserved', `<p>Your slot is reserved for 15 minutes. Please complete the payment to confirm it, otherwise the slot is released.</p>${details(a)}`)
+  const html = layout('Slot reserved', `<p>Your slot is reserved for 15 minutes. Please complete the payment to confirm it, otherwise the slot is released.</p>${details(a)}`, appointmentsLink('Complete payment'))
   return send(a, a.userData?.email, 'Complete your payment to confirm the appointment', 'booking', html)
 }
 
 // payment received: receipt for the patient, news for the doctor and the notify inbox
 export const notifyBookingConfirmed = async (a) => {
-  await send(a, a.userData?.email, 'Appointment confirmed', 'payment', layout('Appointment confirmed', `<p>Your payment of ₹${esc(a.amount)} was received and your appointment is confirmed.</p>${details(a)}<p>Your invoice is available in My Appointments.</p>`))
+  await send(a, a.userData?.email, 'Appointment confirmed', 'payment', layout('Appointment confirmed', `<p>Your payment of ₹${esc(a.amount)} was received and your appointment is confirmed.</p>${details(a)}<p>Your invoice is available in My Appointments.</p>`, appointmentsLink('View my appointment')))
   const forStaff = layout('New appointment', `<p>A new paid appointment has been booked.</p>${details(a)}`)
   await send(a, a.docData?.email, 'New appointment booked', 'booking', forStaff)
   await copyToSite(a, 'New paid appointment', 'booking', forStaff)
@@ -88,23 +113,23 @@ export const notifyBookingConfirmed = async (a) => {
 
 export const notifyPaymentFailed = async (a) =>
   send(a, a.userData?.email, 'Your payment was not completed', 'payment',
-    layout('Payment not completed', `<p>We did not receive your payment. No money was taken. Your slot is held for a short time, so you can try again from My Appointments.</p>${details(a)}`))
+    layout('Payment not completed', `<p>We did not receive your payment. No money was taken. Your slot is held for a short time, so you can try again from My Appointments.</p>${details(a)}`, appointmentsLink('Try payment again')))
 
 export const notifyCancelled = async (a, { refunded } = {}) => {
   const note = refunded ? '<p>Your payment is being refunded to the original payment method.</p>' : ''
-  await send(a, a.userData?.email, 'Appointment cancelled', 'cancel', layout('Appointment cancelled', `<p>${esc(a.cancelReason || 'Your appointment was cancelled.')}</p>${details(a)}${note}`))
+  await send(a, a.userData?.email, 'Appointment cancelled', 'cancel', layout('Appointment cancelled', `<p>${esc(a.cancelReason || 'Your appointment was cancelled.')}</p>${details(a)}${note}`, appointmentsLink('View my appointments')))
   await send(a, a.docData?.email, 'Appointment cancelled', 'cancel', layout('Appointment cancelled', `<p>An appointment with you was cancelled.</p>${details(a)}`))
 }
 
 export const notifyRescheduled = async (a, from) => {
-  const html = layout('Appointment rescheduled', `<p>The appointment was moved from ${esc(slotText(from))}.</p>${details(a)}`)
+  const html = layout('Appointment rescheduled', `<p>The appointment was moved from ${esc(slotText(from))}.</p>${details(a)}`, appointmentsLink('View my appointment'))
   await send(a, a.userData?.email, 'Appointment rescheduled', 'booking', html)
   await send(a, a.docData?.email, 'Appointment rescheduled', 'booking', html)
 }
 
 // true when the reminder is dealt with (sent, or there is no mail account to send it from)
 export const notifyReminder = async (a) => {
-  const result = await send(a, a.userData?.email, 'Appointment reminder', 'reminder', layout('Appointment reminder', `<p>This is a reminder of your upcoming appointment.</p>${details(a)}`))
+  const result = await send(a, a.userData?.email, 'Appointment reminder', 'reminder', layout('Appointment reminder', `<p>This is a reminder of your upcoming appointment.</p>${details(a)}`, appointmentsLink('View my appointment')))
   return result.ok || result.skipped
 }
 
@@ -114,7 +139,7 @@ const paragraphs = (message) => String(message).split(/\n{2,}/).map((p) => `<p s
 export const sendCustomEmail = async ({ by, byName, byId, context, appointmentId, to, subject, message, replyTo, senderName }) => {
   const result = await sendEmail({
     to, subject, kind: 'manual', by, byName, byId, context, appointmentId, replyTo,
-    html: layout(oneLine(subject), `${paragraphs(message)}${senderName ? `<p style="color:#6b7280;font-size:13px">Sent by ${esc(senderName)}</p>` : ''}`),
+    html: layout(oneLine(subject), `${paragraphs(message)}${senderName ? `<p style="color:#6b7280;font-size:13px;margin-top:18px;border-top:1px solid #e5e7eb;padding-top:12px">Sent by ${esc(senderName)}</p>` : ''}`),
   })
   if (result.ok) return { success: true, message: `Email sent to ${to}` }
   return { success: false, message: result.error || 'The email could not be sent' }

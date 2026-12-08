@@ -181,6 +181,14 @@ const reconcileRefunds = async () => {
 
 let lastRun = 0
 
+// The public doctor list only needs freed slots, so it skips the slow gateway checks (those run on other requests and the cron).
+let lastLight = 0
+export const expireHoldsOnly = async () => {
+  if (Date.now() - lastLight < 15000) return null
+  lastLight = Date.now()
+  return safe('expire unpaid', expireUnpaid)
+}
+
 // Cheap to call often: runs at most once every 30 seconds per server instance.
 export const runMaintenance = async ({ force = false } = {}) => {
   if (!force && Date.now() - lastRun < 30000) return null

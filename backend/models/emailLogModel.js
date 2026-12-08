@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 
 // A short history of the emails the system sent (who, to whom, did it work), so admins can see why an email never arrived.
-// Entries delete themselves after 90 days. The message body is not stored.
+// Entries delete themselves after 90 days. The email body is kept only for the admin preview.
 const emailLogSchema = new mongoose.Schema({
   appointmentId: { type: String },
   to: { type: String },
@@ -14,6 +14,7 @@ const emailLogSchema = new mongoose.Schema({
   doctorName: { type: String },
   status: { type: String, enum: ['sent', 'failed', 'skipped'] },
   error: { type: String },
+  html: { type: String },                         // the email as it was built, for the admin preview
   at: { type: Date, default: Date.now, index: { expireAfterSeconds: 90 * 86400 } },
 })
 

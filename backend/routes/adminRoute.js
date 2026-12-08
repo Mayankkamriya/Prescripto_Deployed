@@ -5,7 +5,7 @@ import authAdmin from '../middlewares/authmiddleware.js'
 import validate from '../middlewares/validate.js'
 import rateLimit from '../middlewares/rateLimit.js'
 import maintenance from '../middlewares/maintenance.js'
-import { getEmailLog, getEmailSettings, saveEmailSettings, sendTestEmail, sendEmailAsAdmin } from '../controllers/emailController.js'
+import { getEmailLog, getEmailLogPreview, getEmailSettings, saveEmailSettings, sendTestEmail, sendEmailAsAdmin } from '../controllers/emailController.js'
 import { changeAvailablity } from '../controllers/doctorContoller.js'
 import { adminLoginSchema, addDoctorSchema, appointmentIdSchema, listQuerySchema, analyticsQuerySchema, emailLogQuerySchema, emailSettingsSchema, testEmailSchema, sendEmailSchema } from '../validators/schemas.js'
 
@@ -29,6 +29,7 @@ const testLimit = rateLimit({ name: 'email-test', windowMs: 10 * 60 * 1000, max:
 
 adminRouter.get('/email-settings', authAdmin, getEmailSettings)
 adminRouter.get('/email-log', authAdmin, validate(emailLogQuerySchema, 'query'), getEmailLog)
+adminRouter.get('/email-log/:id', authAdmin, getEmailLogPreview)
 adminRouter.post('/email-settings', authAdmin, settingsLimit, validate(emailSettingsSchema), saveEmailSettings)
 adminRouter.post('/email-settings/test', authAdmin, testLimit, validate(testEmailSchema), sendTestEmail)
 adminRouter.post('/send-email', authAdmin, sendLimit, validate(sendEmailSchema), sendEmailAsAdmin)
