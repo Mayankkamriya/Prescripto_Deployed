@@ -117,3 +117,12 @@ export const sendEmailSchema = z.object({
   subject: text('Subject', 3, 120),
   message: text('Message', 1, 3000),
 })
+
+export const emailLogQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+  status: z.enum(['', 'sent', 'failed', 'skipped']).optional(),
+  by: z.enum(['', 'admin', 'doctor', 'system']).optional(),
+  kind: z.enum(['', 'manual', 'booking', 'payment', 'cancel', 'reminder', 'test']).optional(),
+  search: z.string().max(60).optional(),
+})

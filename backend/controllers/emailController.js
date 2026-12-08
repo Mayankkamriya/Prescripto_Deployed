@@ -2,6 +2,7 @@ import doctorModel from '../models/doctorModel.js'
 import appointmentModel from '../models/appointmentModel.js'
 import emailLogModel from '../models/emailLogModel.js'
 import siteSettingsModel from '../models/siteSettingsModel.js'
+import { escapeRegex } from '../utils/helpers.js'
 import { consumeQuota } from '../middlewares/rateLimit.js'
 import { encryptSecret, decryptSecret, isValidAppPassword, cleanAppPassword, verifyGmail, invalidateMailer } from '../services/mailer.js'
 import { sendEmail, sendCustomEmail } from '../services/emailService.js'
@@ -83,7 +84,7 @@ export const sendTestEmail = async (req, res) => {
     const site = await siteSettingsModel.findOne({ key: 'site' }).lean()
     const to = req.body.to || site?.emailSettings?.notifyEmail || site?.emailSettings?.fromEmail
     const result = await sendEmail({
-      to, kind: 'test', by: 'admin',
+      to, kind: 'test', by: 'admin', byName: 'Admin',
       subject: 'Test email from Prescripto',
       html: (brand) => `<div style="font-family:Arial,sans-serif"><h2 style="color:#5061ff">It works</h2><p>This is a test email. Your site can now send emails to patients and doctors from this address.</p><p style="color:#9ca3af;font-size:12px">${brand}</p></div>`,
     })
@@ -92,6 +93,31 @@ export const sendTestEmail = async (req, res) => {
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: 'Could not send the test email' })
+  }
+}
+
+// every email the site tried to send, newest first, with who triggered it: filters + paging
+export const getEmailLog = async (req, res) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1)
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20))
+    const { status, by, kind, search } = req.query
+    const filter = {}
+    if (status) filter.status = status
+    if (by) filter.by = by
+    if (kind) filter.kind = kind
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i')
+      filter.$or = [{ to: rx }, { subject: rx }, { byName: rx }, { patientName: rx }, { doctorName: rx }]
+    }
+    const [logs, total] = await Promise.all([
+      emailLogModel.find(filter).sort({ at: -1 }).skip((page - 1) * limit).limit(limit).select('-__v').lean(),
+      emailLogModel.countDocuments(filter),
+    ])
+    res.json({ success: true, logs, page, pages: Math.max(1, Math.ceil(total / limit)), total })
+  } catch (error) {
+    console.log(error)
+    res.json({ success: false, message: 'Could not load the email log' })
   }
 }
 
@@ -104,10 +130,11 @@ const TOO_MANY = 'You have already sent several emails to this address in the la
 export const sendEmailAsAdmin = async (req, res) => {
   try {
     const { appointmentId, to, subject, message } = req.body
-    if (appointmentId && !(await appointmentModel.exists({ _id: appointmentId }))) return res.json({ success: false, message: 'Appointment not found' })
+    const appointment = appointmentId ? await appointmentModel.findById(appointmentId).select('userData.name docData.name').lean() : null
+    if (appointmentId && !appointment) return res.json({ success: false, message: 'Appointment not found' })
 
     if (!(await recipientQuota(to)).allowed) return res.json({ success: false, message: TOO_MANY })
-    res.json(await sendCustomEmail({ by: 'admin', appointmentId, to, subject, message, senderName: 'Prescripto' }))
+    res.json(await sendCustomEmail({ by: 'admin', byName: 'Admin', context: { patientName: appointment?.userData?.name, doctorName: appointment?.docData?.name }, appointmentId, to, subject, message, senderName: 'Prescripto' }))
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: 'Could not send the email' })
@@ -121,12 +148,11 @@ export const sendEmailAsDoctor = async (req, res) => {
     if (!doctor) return res.json({ success: false, message: 'Doctor not found' })
 
     // a doctor can only email about their own appointments
-    if (appointmentId && !(await appointmentModel.exists({ _id: appointmentId, docId: String(doctor._id) }))) {
-      return res.json({ success: false, message: 'Appointment not found' })
-    }
+    const appointment = appointmentId ? await appointmentModel.findOne({ _id: appointmentId, docId: String(doctor._id) }).select('userData.name docData.name').lean() : null
+    if (appointmentId && !appointment) return res.json({ success: false, message: 'Appointment not found' })
 
     if (!(await recipientQuota(to)).allowed) return res.json({ success: false, message: TOO_MANY })
-    res.json(await sendCustomEmail({ by: 'doctor', appointmentId, to, subject, message, replyTo: doctor.email, senderName: doctor.name }))
+    res.json(await sendCustomEmail({ by: 'doctor', byName: doctor.name, byId: doctor._id, context: { patientName: appointment?.userData?.name, doctorName: doctor.name }, appointmentId, to, subject, message, replyTo: doctor.email, senderName: doctor.name }))
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: 'Could not send the email' })

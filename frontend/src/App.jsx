@@ -14,6 +14,7 @@ const AdminDashboard = lazy(() => import('./Admin/pages/Admin/Dashboard'));
 const DoctorsList = lazy(() => import('./Admin/pages/Admin/DoctorsList'));
 const Analytics = lazy(() => import('./Admin/pages/Admin/Analytics'));
 const EmailSettings = lazy(() => import('./Admin/pages/Admin/EmailSettings'));
+const EmailLog = lazy(() => import('./Admin/pages/Admin/EmailLog'));
 const Invoice = lazy(() => import('./pages/Invoice'));
 const AddDoctor = lazy(() => import('./Admin/pages/Admin/AddDoctor'));
 const AllAppointments = lazy(() => import('./Admin/pages/Admin/AllApointments'));
@@ -59,6 +60,7 @@ const App = () => {
               <Route path="/add-doctor" element={<AddDoctor />} />
               <Route path="/doctor-list" element={<DoctorsList />} />
               <Route path="/email-settings" element={<EmailSettings />} />
+              <Route path="/email-log" element={<EmailLog />} />
 
               {/* Doctor Routes */}
               <Route path="/doctor-dashboard" element={<DoctorDashboard />} />

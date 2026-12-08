@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AdminContext } from '../../context/AdminContext'
 import { Badge, Button, Card, ErrorState, Field, InlineAlert, Skeleton } from '../../../components/ui.jsx'
 
@@ -107,7 +108,7 @@ const EmailSettings = () => {
           </Card>
 
           <div className='mt-4 bg-white border rounded-xl overflow-hidden'>
-            <h2 className='font-medium text-gray-800 px-5 py-3 border-b'>Recent emails</h2>
+            <div className='flex items-center justify-between px-5 py-3 border-b'><h2 className='font-medium text-gray-800'>Recent emails</h2><Link to='/email-log' className='text-sm text-primary underline'>View full log</Link></div>
             {settings.recent.length === 0 ? (
               <p className='p-5 text-sm text-gray-500'>Nothing sent yet.</p>
             ) : (

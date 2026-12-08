@@ -22,9 +22,9 @@ const log = (entry) => emailLogModel.create(entry).catch(() => {})
  *   ok      - the mail server accepted the message
  *   skipped - nothing was sent on purpose (no email settings, bad address, daily cap) - `error` says why
  */
-export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'system', appointmentId, replyTo }) => {
+export const sendEmail = async ({ to, subject, html, kind = 'system', by = 'system', byName, byId, context = {}, appointmentId, replyTo }) => {
   const recipient = String(to || '').trim()
-  const base = { appointmentId: appointmentId ? String(appointmentId) : undefined, to: recipient, subject: oneLine(subject), kind, by }
+  const base = { appointmentId: appointmentId ? String(appointmentId) : undefined, to: recipient, subject: oneLine(subject), kind, by, byName: byName || (by === 'system' ? 'Automatic' : by), byId: byId ? String(byId) : undefined, patientName: context.patientName, doctorName: context.doctorName }
 
   if (!looksLikeEmail(recipient)) return { ok: false, skipped: true, error: 'No valid email address' } // nothing worth logging
 
@@ -64,7 +64,7 @@ const details = (a) =>
   `<p><b>Doctor:</b> ${esc(a.docData?.name)}<br><b>Patient:</b> ${esc(a.userData?.name)}<br>
    <b>When:</b> ${esc(slotText(a))}<br><b>Fees:</b> ₹${esc(a.amount)}</p>`
 
-const send = (a, to, subject, kind, html) => sendEmail({ to, subject, html, kind, appointmentId: a._id })
+const send = (a, to, subject, kind, html) => sendEmail({ to, subject, html, kind, appointmentId: a._id, context: { patientName: a.userData?.name, doctorName: a.docData?.name } })
 
 // the optional notify inbox (Email settings) also gets a copy of what matters
 const copyToSite = async (a, subject, kind, html) => {
@@ -111,9 +111,9 @@ export const notifyReminder = async (a) => {
 // ---- email typed by an admin or doctor ----
 const paragraphs = (message) => String(message).split(/\n{2,}/).map((p) => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
 
-export const sendCustomEmail = async ({ by, appointmentId, to, subject, message, replyTo, senderName }) => {
+export const sendCustomEmail = async ({ by, byName, byId, context, appointmentId, to, subject, message, replyTo, senderName }) => {
   const result = await sendEmail({
-    to, subject, kind: 'manual', by, appointmentId, replyTo,
+    to, subject, kind: 'manual', by, byName, byId, context, appointmentId, replyTo,
     html: layout(oneLine(subject), `${paragraphs(message)}${senderName ? `<p style="color:#6b7280;font-size:13px">Sent by ${esc(senderName)}</p>` : ''}`),
   })
   if (result.ok) return { success: true, message: `Email sent to ${to}` }
