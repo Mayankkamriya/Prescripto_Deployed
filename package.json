@@ -6,5 +6,12 @@
     "react-hook-form": "^7.54.2",
     "react-router-dom": "^7.1.0",
     "react-toastify": "^11.0.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n backend,frontend -c blue,green \"npm run server --prefix backend\" \"npm run dev --prefix frontend\"",
+    "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend"
   }
 }
