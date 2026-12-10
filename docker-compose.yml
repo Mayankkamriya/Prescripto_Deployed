@@ -1,0 +1,98 @@
+# Starts the whole Prescripto stack with one command:   docker compose up --build
+#
+#   Website        http://localhost:8080
+#   API            http://localhost:5001
+#   Mail inbox     http://localhost:8025   (Mailpit: every email the app sends lands here, nothing leaves your PC)
+#   MongoDB        localhost:27018         (for MongoDB Compass; data is kept in the "mongo-data" volume)
+#
+# The ports are not the usual 5000/5173/27017 on purpose, so this stack can run next to `npm run dev`.
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db            # a named volume: the data survives "docker compose down"
+    ports:
+      - "27018:27017"
+    healthcheck:                        # the API waits until this passes
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "8025:8025"                     # the inbox you open in the browser (SMTP on 1025 stays inside the network)
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy      # do not start before MongoDB answers
+    # Your secrets (JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, CLOUDINARY_*, PhonePe...) come from backend/.env.
+    # The values under "environment" win over that file, which is how this stack points at the LOCAL database
+    # instead of the Atlas one in your .env.
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      PORT: "5000"
+      MONGODB_URL: mongodb://mongo:27017/prescripto     # "mongo" is the service name above, Docker's DNS resolves it
+      FRONTEND_URL: http://localhost:8080
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: Prescripto <noreply@prescripto.local>
+      CRON_SECRET: local-cron-secret
+    ports:
+      - "5001:5000"                     # host:container
+    # "docker compose watch" keeps the container in step with your code (see DOCKER.md)
+    develop:
+      watch:
+        - action: sync+restart          # a backend file changed: copy it into the container and restart the API
+          path: ./backend
+          target: /app
+          ignore:
+            - node_modules/
+            - uploads/
+        - action: rebuild               # new packages: rebuild the image
+          path: ./backend/package.json
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_BACKEND_URL: http://localhost:5001   # the BROWSER calls this address, so it is the host-side port
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    develop:
+      watch:
+        - action: rebuild               # the website is compiled, so a change needs a rebuild of the image (about 15 s)
+          path: ./frontend/src
+        - action: rebuild
+          path: ./frontend/public
+        - action: rebuild
+          path: ./frontend/package.json
+
+  # Vercel runs the daily maintenance job (releases unpaid slots, sends reminders). Docker has no Vercel,
+  # so this tiny container calls the same URL once an hour.
+  scheduler:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    depends_on:
+      - backend
+    command: >
+      sh -c "while true; do
+        sleep 3600;
+        curl -s -H 'Authorization: Bearer local-cron-secret' http://backend:5000/api/cron/maintenance;
+        echo;
+      done"
+
+volumes:
+  mongo-data:

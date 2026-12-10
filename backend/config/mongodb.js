@@ -9,7 +9,9 @@ let triedPublicDns = false;
 // When that happens, retry once with public DNS servers. Only for the process that failed, nothing is saved anywhere.
 const isDnsProblem = (err) => /querySrv|ENOTFOUND|ECONNREFUSED/i.test(`${err?.code || ""} ${err?.message || ""}`) && /^mongodb\+srv:/i.test(String(process.env.MONGODB_URL));
 
-const attempt = () => mongoose.connect(`${process.env.MONGODB_URL}`).then((m) => {
+// Fail fast when the database cannot be reached: the default is to wait 30 seconds, which is longer than a Vercel
+// function may run (10 s on the free plan), so the visitor would only ever see a timeout instead of a clear error.
+const attempt = () => mongoose.connect(`${process.env.MONGODB_URL}`, { serverSelectionTimeoutMS: 8000 }).then((m) => {
   console.log("MongoDB connected successfully");
   return m.connection;
 });
