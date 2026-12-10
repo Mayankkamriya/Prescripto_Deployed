@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../config.js'
 import { createContext, useEffect, useRef, useState } from "react";
 import axios from "axios"
 import {toast} from 'react-toastify'
@@ -6,7 +7,7 @@ export const AppContext = createContext()
 const AppContextProvider =(props) =>{
 
     const currencySymbol ='₹'
-    const backendUrl = import.meta.env.VITE_BACKEND_URL
+    const backendUrl = BACKEND_URL
     const [token, setToken] = useState( localStorage.getItem('token')?localStorage.getItem('token'): false)
 
     const [userData, setUserData] = useState(false)

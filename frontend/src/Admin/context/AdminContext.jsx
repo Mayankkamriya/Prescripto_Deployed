@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../../config.js'
 import {  createContext, useRef, useState } from "react";
 import axios from "axios";
 import {toast} from 'react-toastify'
@@ -24,7 +25,7 @@ const [appointmentsError, setAppointmentsError] = useState('')
 const appointmentFilters = useRef({ search: '', status: '' })
 const [dashData, setdashData] = useState(false)
 
-const backendUrl = import.meta.env.VITE_BACKEND_URL
+const backendUrl = BACKEND_URL
 
  const getAllDoctors = async()=>{
     setDoctorsLoading(true)
