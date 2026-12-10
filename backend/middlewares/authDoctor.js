@@ -7,7 +7,7 @@ const authDoctor = async (req, res, next) => {
 
         if (!dtoken) {
             return res.status(401).json({ success: false, message: 'Not Authorized Login Again' })
-        }
+        } 
 
         const token_decode = jwt.verify(dtoken, process.env.JWT_SECRET)
         req.body = req.body || {}
