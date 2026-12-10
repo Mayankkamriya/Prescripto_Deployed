@@ -43,7 +43,6 @@ const Navbar = () => {
    // Close menu when clicking outside
    useEffect(() => {
     const handleClickOutside = (event) => {
-      const hamburger = event.target.closest('button');
       const menu = document.getElementById("mobileMenu");
       if (menu && !menu.contains(event.target)) {
         setShowMenu(false);

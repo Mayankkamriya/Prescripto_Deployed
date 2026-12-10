@@ -29,6 +29,8 @@ export default [
       ...react.configs['jsx-runtime'].rules,
       ...reactHooks.configs.recommended.rules,
       'react/jsx-no-target-blank': 'off',
+      'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }], // React is imported out of habit; the new JSX setup does not need it
+      'react/prop-types': 'off', // the project does not use PropTypes, so 140+ warnings were pure noise
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },

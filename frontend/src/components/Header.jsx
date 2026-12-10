@@ -33,6 +33,8 @@ const Header = () => (
     </div>
 
     <div className='md:w-1/2 relative'>
+      {/* React 18 only knows the lowercase "fetchpriority" attribute; React 19 renames it */}
+      {/* eslint-disable-next-line react/no-unknown-property */}
       <img className='w-full h-auto object-cover md:absolute bottom-0' src={assets.header_img} width='734' height='596' fetchpriority='high' decoding='async' alt='A team of doctors ready to help you' />
     </div>
   </section>
