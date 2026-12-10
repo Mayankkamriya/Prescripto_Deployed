@@ -174,28 +174,6 @@ export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', 
   )
 }
 
-// ---------- Trust signals shown next to every pay / book button ----------
-export const PaymentTrust = ({ holdMinutes = 15, className }) => (
-  <div className={cx('rounded-lg bg-gray-50 border border-gray-200 p-3 text-xs text-gray-600 space-y-1.5', className)}>
-    <p className='flex items-start gap-2'>
-      <span aria-hidden='true'>🔒</span>
-      <span>You will be taken to the secure PhonePe payment page. We never see or store your card, UPI or bank details.</span>
-    </p>
-    <p className='flex items-start gap-2'>
-      <span aria-hidden='true'>⏱</span>
-      <span>Your slot is held for {holdMinutes} minutes while you pay. If you do not pay, it is released automatically.</span>
-    </p>
-    <p className='flex items-start gap-2'>
-      <span aria-hidden='true'>↩</span>
-      <span>Cancel any time before the visit and your payment is refunded in full to the same account.</span>
-    </p>
-    <p className='flex items-start gap-2'>
-      <span aria-hidden='true'>🧾</span>
-      <span>A receipt and a printable invoice are available right after payment.</span>
-    </p>
-  </div>
-)
-
 // ---------- "Coming soon" label for things that are not ready: a tooltip shows on hover and on keyboard focus ----------
 export const ComingSoon = ({ children, className, label = 'Coming soon' }) => {
   const id = useId()

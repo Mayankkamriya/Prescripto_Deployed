@@ -3,7 +3,7 @@ import {useNavigate, useParams} from  'react-router-dom'
 import {AppContext} from '../context/AppContext'
 import { assets } from '../assets/assets'
 import RelatedDoctors from '../components/RelatedDoctors'
-import { Button, ErrorState, InlineAlert, PaymentTrust, Skeleton } from '../components/ui.jsx'
+import { Button, ErrorState, InlineAlert, Skeleton } from '../components/ui.jsx'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { optimizeImage } from '../utils/image.js'
 import { buildSlots } from '../utils/slots.js'
@@ -166,7 +166,6 @@ const Appointment = () => {
     <Button size='lg' loading={booking} disabled={!docInfo.available} onClick={bookAppointment} className='w-full sm:w-auto sm:px-14 font-light'>
       {booking ? 'Reserving your slot...' : slotTime ? `Book and pay ${currencySymbol}${docInfo.fees}` : 'Book an appointment'}
     </Button>
-    <PaymentTrust />
   </div>
   <div className='h-6' />
 </div>
