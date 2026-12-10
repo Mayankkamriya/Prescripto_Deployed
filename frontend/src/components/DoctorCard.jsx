@@ -21,7 +21,7 @@ export const DoctorCard = ({ doctor }) => (
         <span className={`w-2 h-2 rounded-full ${doctor.available ? 'bg-green-500' : 'bg-gray-400'}`} aria-hidden='true' />
         {doctor.available ? 'Available' : 'Not available'}
       </p>
-      <p className='text-gray-900 text-base sm:text-lg font-medium leading-snug'>{doctor.name}</p>
+      <h3 className='text-gray-900 text-base sm:text-lg font-medium leading-snug'>{doctor.name}</h3>
       <p className='text-gray-600 text-sm'>{doctor.speciality}</p>
       <p className='mt-auto pt-2 text-xs sm:text-sm text-gray-500 flex items-center justify-between gap-2'>
         <span>{doctor.experience}</span>

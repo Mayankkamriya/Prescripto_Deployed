@@ -30,11 +30,13 @@ const DoctorDashboard = () => {
 
   return (
     <div className='p-4 sm:p-5 max-w-6xl'>
+      <h1 className='mb-3 text-lg font-medium'>Dashboard</h1>
+      <h2 className='sr-only'>Overview</h2>
       <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
         {stats ? stats.map(([icon, value, label]) => (
           <Card key={label} className='flex items-center gap-3 p-4'>
             <img className='w-12' src={icon} alt='' />
-            <div><p className='text-xl font-semibold text-gray-700'>{value}</p><p className='text-gray-500'>{label}</p></div>
+            <div><p className='text-xl font-semibold text-gray-700'>{value}</p><h3 className='font-normal text-gray-500'>{label}</h3></div>
           </Card>
         )) : [0, 1, 2].map((i) => <Skeleton key={i} className='h-20' />)}
       </div>

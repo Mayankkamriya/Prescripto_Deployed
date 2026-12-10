@@ -64,7 +64,8 @@ const DoctorProfile = () => {
           <InlineAlert>{error}</InlineAlert>
 
           <div>
-            <p className='text-2xl sm:text-3xl font-medium text-gray-800'>{ProfileData.name}</p>
+            <h1 className='text-2xl sm:text-3xl font-medium text-gray-800'>{ProfileData.name}</h1>
+            <h2 className='sr-only'>Profile details</h2>
             <p className='mt-1 text-gray-600'>{ProfileData.degree} - {ProfileData.speciality}</p>
             <div className='mt-2'><Badge>{ProfileData.experience}</Badge></div>
           </div>

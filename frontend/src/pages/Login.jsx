@@ -71,7 +71,7 @@ const Login = () => {
       <div className='flex flex-col gap-4 m-auto items-stretch p-6 sm:p-8 w-full max-w-sm sm:max-w-md border rounded-xl text-zinc-600 text-sm shadow-lg bg-white'>
         <div>
           <h1 className='text-2xl font-semibold text-zinc-800'>{state === 'Sign Up' ? 'Create Account' : 'Login'}</h1>
-          <p className='mt-1'>Please {state === 'Sign Up' ? 'sign up' : 'log in'} to book an appointment</p>
+          <h2 className='mt-1 text-sm font-normal'>Please {state === 'Sign Up' ? 'sign up' : 'log in'} to book an appointment</h2>
         </div>
 
         <InlineAlert>{formError}</InlineAlert>

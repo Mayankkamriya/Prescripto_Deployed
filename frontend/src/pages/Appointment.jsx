@@ -112,10 +112,10 @@ const Appointment = () => {
 <div className='flex-1 border border-gray-400 rounded-lg p-8 py-7 bg-white mx-2 sm:mx-0 mt-[-80px] sm:mt-0'>
 
   {/*----------------- Doc Info : name, degree, experience -------------------*/}
-    <p className='flex items-center gap-2 text-2xl font-medium text-gray-900'>
+    <h1 className='flex items-center gap-2 text-2xl font-medium text-gray-900'>
       {docInfo.name }
       <img className='w-5' src={assets.verified_icon} alt="Verified" />
-    </p>
+    </h1>
     <div className='flex items-center gap-2 text-sm mt-1 text-gray-600'>
       <p>{docInfo.degree} - {docInfo.speciality}</p>
       <button className='py-0.5 px-2 border text-xs rounded-full'> {docInfo.experience} </button>
@@ -126,6 +126,7 @@ const Appointment = () => {
       <p className='flex items-center gap-1 text-sm font-medium text-gray-900 mt-3'>
         About <img src={assets.info_icon} alt="" aria-hidden="true" />
       </p>
+      <h2 className='mt-3 text-sm font-medium text-gray-900'>About {docInfo.name}</h2>
       <p className='text-sm text-gray-500 max-w-[700px] mt-1'>{docInfo.about}</p>
     </div>
       <p className='text-gray-500 font-medium mt-4'>
@@ -136,7 +137,7 @@ const Appointment = () => {
 
     {/*----------------- Book slots ---------------*/}
   <div className='sm:ml-72 sm:pl-4 mt-4 font-medium text-gray-700'>
-    <p>Booking slots</p>
+    <h2>Booking slots</h2>
 
     {!docInfo.available && <InlineAlert tone='warning' className='mt-3 max-w-xl'>This doctor is not taking new bookings right now.</InlineAlert>}
     {docInfo.available && noSlotsAtAll && <InlineAlert tone='info' className='mt-3 max-w-xl'>There are no free slots in the next 7 days. Please check again later or choose another doctor.</InlineAlert>}

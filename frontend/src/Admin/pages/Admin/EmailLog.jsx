@@ -122,6 +122,7 @@ const EmailLog = () => {
   return (
     <div className='w-full max-w-6xl p-4 sm:p-5'>
       <h1 className='text-lg font-medium'>Email log</h1>
+      <h2 className='sr-only'>Sent emails</h2>
       <p className='text-sm text-gray-500 mt-1'>Every email the site sent or tried to send, who triggered it, and whether it worked. Entries are kept for 90 days.</p>
 
       <div className='flex flex-wrap gap-2 mt-4 mb-4'>

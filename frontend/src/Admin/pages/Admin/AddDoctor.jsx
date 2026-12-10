@@ -89,6 +89,7 @@ const AddDoctor = () => {
   return (
     <form onSubmit={onSubmitHandler} noValidate className='p-4 sm:p-5 w-full max-w-4xl'>
       <h1 className='mb-3 text-lg font-medium'>Add Doctor</h1>
+      <h2 className='sr-only'>Doctor details</h2>
 
       <div className='bg-white p-5 sm:p-8 border rounded-xl space-y-6'>
         <InlineAlert tone='success'>{success}</InlineAlert>

@@ -18,6 +18,7 @@ const DoctorsAppointment = () => {
   return (
     <div className='w-full max-w-6xl p-4 sm:p-5'>
       <h1 className='mb-3 text-lg font-medium'>All Appointments</h1>
+      <h2 className='sr-only'>Appointments list</h2>
       <ListFilters
         placeholder='Search patient name'
         statusOptions={[['upcoming', 'Upcoming'], ['unpaid', 'Waiting for payment'], ['paid', 'Paid'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]}

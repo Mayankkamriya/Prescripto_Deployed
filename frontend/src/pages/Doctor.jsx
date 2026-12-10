@@ -81,7 +81,7 @@ const Doctor = () => {
           <EmptyState title='No doctors found' text={filtered ? 'Try a different name or clear the filters.' : 'There are no doctors in this speciality yet.'} />
         ) : (
           <>
-            <p className='mb-3 text-sm text-gray-500'>{total} {total === 1 ? 'doctor' : 'doctors'}</p>
+            <h2 className='mb-3 text-sm font-normal text-gray-500'>{total} {total === 1 ? 'doctor' : 'doctors'}</h2>
             <div className={`transition-opacity ${loading ? 'opacity-60' : ''}`}>
               <DoctorGrid>{doctors.map((d) => <DoctorCard key={d._id} doctor={d} />)}</DoctorGrid>
             </div>

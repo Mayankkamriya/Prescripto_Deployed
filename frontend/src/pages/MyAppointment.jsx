@@ -5,7 +5,7 @@ import axios from 'axios'
 import Pagination from '../components/Pagination.jsx'
 import ListFilters from '../components/ListFilters.jsx'
 import RescheduleDialog from '../components/RescheduleDialog.jsx'
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, InlineAlert, PaymentTrust, Skeleton } from '../components/ui.jsx'
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, InlineAlert, Skeleton } from '../components/ui.jsx'
 import { optimizeImage } from '../utils/image.js'
 import { formatSlotDate } from '../utils/slots.js'
 
@@ -82,6 +82,7 @@ const MyAppointment = () => {
   return (
     <div className='m-4'>
       <h1 className='pb-3 mt-12 font-medium text-zinc-700 border-b'>My Appointments</h1>
+      <h2 className='sr-only'>Your bookings</h2>
 
       <div className='mt-3'>
         <ListFilters
@@ -112,7 +113,7 @@ const MyAppointment = () => {
                 <img className='w-full h-48 sm:w-32 sm:h-32 object-cover object-top bg-indigo-50 rounded-lg' src={optimizeImage(item.docData?.image, 200)} loading='lazy' decoding='async' alt='' />
 
                 <div className='flex-1 min-w-0 text-sm text-zinc-600'>
-                  <p className='text-neutral-800 font-semibold text-base'>{item.docData?.name || 'Doctor'}</p>
+                  <h3 className='text-neutral-800 font-semibold text-base'>{item.docData?.name || 'Doctor'}</h3>
                   <p>{item.docData?.speciality}</p>
                   {(item.docData?.address?.line1 || item.docData?.address?.line2) && (
                     <p className='text-xs mt-2'>{[item.docData?.address?.line1, item.docData?.address?.line2].filter(Boolean).join(', ')}</p>
@@ -140,7 +141,6 @@ const MyAppointment = () => {
                     </Button>
                   )}
                   <InlineAlert>{payError[item._id]}</InlineAlert>
-                  {unpaidOpen && !expired && <PaymentTrust />}
 
                   {item.payment && (
                     <Link to={`/invoice/${item._id}`}><Button variant='outline' className='w-full'>View invoice</Button></Link>

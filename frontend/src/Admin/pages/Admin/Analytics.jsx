@@ -79,6 +79,7 @@ const Analytics = () => {
     <div className='w-full max-w-6xl p-4 sm:p-5'>
       <div className='flex flex-wrap items-center justify-between gap-3 mb-4'>
         <h1 className='text-lg font-medium'>Analytics and payments</h1>
+        <h2 className='sr-only'>Summary and charts</h2>
         <div className='flex items-center gap-2'>
           <div className='inline-flex rounded-full border bg-white p-0.5' role='group' aria-label='Time range'>
             {RANGES.map((r) => (

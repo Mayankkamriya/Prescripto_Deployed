@@ -37,6 +37,7 @@ const DoctorsList = () => {
   return (
     <div className='p-4 sm:p-5 w-full max-w-6xl'>
       <h1 className='text-lg font-medium'>All Doctors</h1>
+      <h2 className='sr-only'>Doctors</h2>
       <div className='flex flex-wrap gap-2 mt-3'>
         <input aria-label='Search doctors' value={search} onChange={(e)=>{ setSearch(e.target.value); setPage(1) }} placeholder='Search name or speciality' className='border rounded px-3 py-1.5 text-sm w-full sm:w-64 bg-white' />
         <select aria-label='Filter by availability' value={availability} onChange={(e)=>{ setAvailability(e.target.value); setPage(1) }} className='border rounded px-3 py-1.5 text-sm bg-white'>
@@ -61,7 +62,7 @@ const DoctorsList = () => {
               <Card key={item._id} className='overflow-hidden border-indigo-200'>
                 <img className='w-full aspect-square object-cover bg-indigo-50' src={optimizeImage(item.image, 300)} loading='lazy' decoding='async' alt='' />
                 <div className='p-3 sm:p-4'>
-                  <p className='text-neutral-800 font-medium truncate'>{item.name}</p>
+                  <h3 className='text-neutral-800 font-medium truncate'>{item.name}</h3>
                   <p className='text-zinc-600 text-sm truncate'>{item.speciality}</p>
                   <div className='mt-3 flex items-center justify-between gap-2'>
                     <Badge tone={item.available ? 'green' : 'gray'}>{item.available ? 'Available' : 'Not available'}</Badge>
