@@ -45,9 +45,20 @@ const PageTitle = () => {
   return null
 }
 
+const warmChunks = () => {
+  import('./pages/Doctor'); import('./pages/About'); import('./pages/Contact'); import('./pages/Login'); import('./pages/MyProfile')
+  import('./pages/MyAppointment'); import('./pages/Appointment'); import('./pages/PaymentSuccess'); import('./pages/Invoice')
+}
+
 const App = () => {
   const { atoken } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
+
+  useEffect(() => {
+    const run = () => (atoken || dToken ? Promise.all([import('./Admin/pages/Admin/Dashboard'), import('./Admin/pages/Admin/AllApointments'), import('./Admin/pages/Admin/DoctorsList'), import('./Admin/pages/Admin/Analytics'), import('./Admin/pages/Admin/AddDoctor'), import('./Admin/pages/Admin/EmailSettings'), import('./Admin/pages/Admin/EmailLog'), import('./Admin/pages/Doctor/DoctorDashboard'), import('./Admin/pages/Doctor/DoctorsAppointment'), import('./Admin/pages/Doctor/DoctorProfile')]) : warmChunks())
+    const id = 'requestIdleCallback' in window ? window.requestIdleCallback(run, { timeout: 4000 }) : setTimeout(run, 1500)
+    return () => ('cancelIdleCallback' in window ? window.cancelIdleCallback(id) : clearTimeout(id))
+  }, [atoken, dToken])
 
   return (
     <>
@@ -55,11 +66,15 @@ const App = () => {
       <ToastContainer />
       {atoken || dToken ? (
         <div className="bg-[#F8F9FD]">
-          <Suspense fallback={<div className="flex justify-center items-center h-screen"><Loader /></div>}>
-          <Navbar />
+          <Suspense fallback={<div className="h-16" />}>
+            <Navbar />
+          </Suspense>
           <div className="flex items-start">
-            <Sidebar />
+            <Suspense fallback={<div className="hidden sm:block w-64 shrink-0" />}>
+              <Sidebar />
+            </Suspense>
             <main className="flex-1 min-w-0">
+            <Suspense fallback={<div className="flex justify-center items-center h-64"><Loader /></div>}>
             <Routes>
               {/* Admin Routes */}
               {/* <Route path="/" element={<AdminDashboard />} /> */}
@@ -76,17 +91,15 @@ const App = () => {
               <Route path="/doctor-appointments" element={<DoctorsAppointment />} />
               <Route path="/doctor-profile" element={<DoctorProfile />} />
             </Routes>
+            </Suspense>
             </main>
           </div>
-          </Suspense>
         </div>
       ) : (
         <div className="mx-4 sm:mx-[10%]">
           <NavbarFrontend />
           <main>
-          <Suspense fallback={<div className="flex justify-center items-center h-96"><Loader /></div>}>
-          <PageTransition>
-            <Routes>
+          <PageTransition fallback={<div className="flex justify-center items-center h-96"><Loader /></div>}>
               {/* Frontend Routes */}
               <Route path="/" element={<Home />} />
               <Route path="/doctor" element={<Doctor />} />
@@ -100,9 +113,7 @@ const App = () => {
               <Route path="/admin/login" element={<AdminLogin />} />
               <Route path="/PaymentSuccess" element={<PaymentSuccess />} />
               <Route path="/invoice/:appointmentId" element={<Invoice />} />
-            </Routes>
           </PageTransition>
-          </Suspense>
           </main>
           <Footer />
         </div>

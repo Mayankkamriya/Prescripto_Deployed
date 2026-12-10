@@ -1,20 +1,8 @@
-/* PageTransition.css */
-.fade-enter {
-    opacity: 0;
-    visibility: hidden;
-  }
-  .fade-enter-active {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 10ms ease-in-out, visibility 0s 300ms;
-  }
-  .fade-exit {
-    opacity: 1;
-    visibility: visible;
-  }
-  .fade-exit-active {
-    opacity: 0;
-    visibility: visible;
-    transition: opacity 10ms ease-in-out , visibility 0s 300ms;;
-  }
-  
+/* Quick fade between screens. Content is never hidden for longer than the fade itself. */
+.fade-enter { opacity: 0; }
+.fade-enter-active { opacity: 1; transition: opacity 150ms ease-out; }
+.fade-exit { opacity: 1; }
+.fade-exit-active { opacity: 0; transition: opacity 90ms ease-in; }
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active, .fade-exit-active { transition: none; }
+}
