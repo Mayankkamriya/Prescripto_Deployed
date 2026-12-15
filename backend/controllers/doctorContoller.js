@@ -2,6 +2,8 @@ import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
+import { cacheGet, cacheSet, cacheVersion, cacheBump } from '../services/cache.js'
+import { getRedis } from '../config/redis.js'
 import { getPagination, pageInfo, encodeData, buildAppointmentFilter, findAppointments, nearbySlotDates, escapeRegex } from '../utils/helpers.js'
 import { cancelAppointmentAtomic } from '../services/appointmentService.js'
 import { withDetails } from '../services/appointmentView.js'
@@ -15,6 +17,7 @@ const changeAvailablity = async (req, res) => {
     }
 
     await doctorModel.findByIdAndUpdate(docId, { available: !docData.available })
+    await cacheBump('doctors')
     res.json({ success: true, message: 'Availablity changes' })
   } catch (error) {
     console.log(error)
@@ -63,6 +66,15 @@ const doctorList = async (req, res) => {
       const rx = new RegExp(escapeRegex(String(search).slice(0, 60)), 'i')
       filter.$or = [{ name: rx }, { speciality: rx }]
     }
+    // the same pages are asked for again and again: answer from Redis when we can (cacheBump() empties it when doctors change)
+    const cacheKey = `doctors:list:${await cacheVersion('doctors')}:${JSON.stringify({ page, limit, speciality: speciality || '', search: search || '', available: available === 'true', sort: sort || '', exclude: exclude || '' })}`
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120') // the CDN may also keep it for a short while
+    const cached = await cacheGet(cacheKey)
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT')
+      return res.type('json').send(cached)
+    }
+
     const order = sort === 'low' ? { fees: 1, _id: 1 } : sort === 'high' ? { fees: -1, _id: 1 } : { _id: 1 }
 
     const [doctors, total] = await Promise.all([
@@ -70,9 +82,10 @@ const doctorList = async (req, res) => {
       doctorModel.countDocuments(filter),
     ])
 
-    // the same list is requested by many visitors, so the CDN may serve it for a short while
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120')
-    res.json({ success: true, data: encodeData(doctors), ...pageInfo(total, page, limit) })
+    const body = JSON.stringify({ success: true, data: encodeData(doctors), ...pageInfo(total, page, limit) })
+    await cacheSet(cacheKey, body, 30)
+    res.setHeader('X-Cache', getRedis() ? 'MISS' : 'BYPASS')
+    res.type('json').send(body)
   } catch (error) {
     console.log(error)
     res.json({ success: false, message: error.message })
@@ -220,6 +233,7 @@ const updateDoctorProfile = async (req, res) => {
   try {
     const { docId, fees, address, available } = req.body
     await doctorModel.findByIdAndUpdate(docId, { fees, address, available })
+    await cacheBump('doctors')
 
     res.json({ success: true, message: 'Profile Updated' })
   } catch (error) {

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { getRedis } from '../config/redis.js'
 
 /*
  * Rate limiter that stores its counters in MongoDB, so the limit holds across all serverless
@@ -47,17 +48,40 @@ export const consumeQuota = async (name, windowMs, max, amount = 1) => {
  * Light limiter that counts in memory (no database call, so it adds no delay). It is per server instance, so it is a
  * safety net against floods and scripts, not an exact limit: use the database limiter below for sensitive actions.
  */
-export const memoryLimit = ({ name, windowMs, max, message }) => {
-  const counters = new Map() // `${ip}` -> { count, resetAt }
-  return (req, res, next) => {
-    const now = Date.now()
-    if (counters.size > 5000) for (const [k, v] of counters) if (v.resetAt <= now) counters.delete(k)
+// Per-IP limiter. With Redis (REDIS_URL) the count is shared by every copy of the API; without it, or while Redis is
+// down, each process counts for itself (a safety net, not an exact limit). Fixed window: `max` requests per `windowMs`.
+export const ipLimit = ({ name, windowMs, max, message }) => {
+  const counters = new Map() // memory fallback: ip -> { count, resetAt }
+  return async (req, res, next) => {
     const ip = clientIp(req)
-    let entry = counters.get(ip)
-    if (!entry || entry.resetAt <= now) { entry = { count: 0, resetAt: now + windowMs }; counters.set(ip, entry) }
-    entry.count++
-    if (entry.count > max) {
-      const retryAfter = Math.ceil((entry.resetAt - now) / 1000)
+    let count
+    let retryMs = windowMs
+
+    const redis = getRedis()
+    if (redis) {
+      try {
+        const key = `rl:${name}:${ip}`
+        const [[, hits], [, ttl]] = await redis.multi().incr(key).pttl(key).exec() // count this request, read the time left
+        count = hits
+        retryMs = ttl > 0 ? ttl : windowMs
+        if (ttl < 0) await redis.pexpire(key, windowMs) // first hit of a window (or a key that lost its expiry): start the clock
+      } catch {
+        count = undefined // Redis failed in the middle of the request: use the memory counter below
+      }
+    }
+
+    if (count === undefined) {
+      const now = Date.now()
+      if (counters.size > 5000) for (const [k, v] of counters) if (v.resetAt <= now) counters.delete(k)
+      let entry = counters.get(ip)
+      if (!entry || entry.resetAt <= now) { entry = { count: 0, resetAt: now + windowMs }; counters.set(ip, entry) }
+      entry.count++
+      count = entry.count
+      retryMs = entry.resetAt - now
+    }
+
+    if (count > max) {
+      const retryAfter = Math.ceil(retryMs / 1000)
       res.setHeader('Retry-After', retryAfter)
       return res.status(429).json({ success: false, message: message || `Too many requests, please try again in ${retryAfter} seconds` })
     }

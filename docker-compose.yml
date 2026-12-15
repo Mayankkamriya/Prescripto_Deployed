@@ -4,6 +4,7 @@
 #   API            http://localhost:5001
 #   Mail inbox     http://localhost:8025   (Mailpit: every email the app sends lands here, nothing leaves your PC)
 #   MongoDB        localhost:27018         (for MongoDB Compass; data is kept in the "mongo-data" volume)
+#   Redis          localhost:6380          (rate limiter counters and the doctor-list cache)
 #
 # The ports are not the usual 5000/5173/27017 on purpose, so this stack can run next to `npm run dev`.
 
@@ -21,6 +22,19 @@ services:
       timeout: 5s
       retries: 12
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # a cache must never grow without limit: at 64 MB Redis drops the least recently used keys
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6380:6379"                     # for redis-cli / RedisInsight on your PC and for the tests
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   mailpit:
     image: axllent/mailpit:latest
     restart: unless-stopped
@@ -33,6 +47,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy      # do not start before MongoDB answers
+      redis:
+        condition: service_healthy
     # Your secrets (JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, CLOUDINARY_*, PhonePe...) come from backend/.env.
     # The values under "environment" win over that file, which is how this stack points at the LOCAL database
     # instead of the Atlas one in your .env.
@@ -42,6 +58,7 @@ services:
     environment:
       PORT: "5000"
       MONGODB_URL: mongodb://mongo:27017/prescripto     # "mongo" is the service name above, Docker's DNS resolves it
+      REDIS_URL: redis://redis:6379                     # optional: shared rate limiter and doctor-list cache
       FRONTEND_URL: http://localhost:8080
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"

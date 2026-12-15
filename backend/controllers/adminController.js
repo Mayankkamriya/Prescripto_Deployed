@@ -5,6 +5,7 @@ import doctorModel from "../models/doctorModel.js";
 import jwt from 'jsonwebtoken'
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
+import { cacheBump } from '../services/cache.js'
 import { getPagination, pageInfo, buildAppointmentFilter, findAppointments } from "../utils/helpers.js";
 import { cancelAppointmentAtomic } from "../services/appointmentService.js";
 import { withDetails } from "../services/appointmentView.js";
@@ -65,6 +66,7 @@ export const addDoctor = async (req, res) => {
       date: Date.now()
     })
     await newDoctor.save() // save data in DataBase
+    await cacheBump('doctors') // the cached doctor lists are out of date now
 
     return res.status(201).json({ success: true, message: 'Doctor added successfully!' });
   } catch (error) {

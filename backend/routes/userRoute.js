@@ -4,7 +4,7 @@ import { createPayment, paymentCallback, paymentWebhook, paymentSummary, mockChe
 import authUser from '../middlewares/authUser.js'
 import upload from '../middlewares/multer.js'
 import validate from '../middlewares/validate.js'
-import rateLimit, { memoryLimit } from '../middlewares/rateLimit.js'
+import rateLimit, { ipLimit } from '../middlewares/rateLimit.js'
 import maintenance from '../middlewares/maintenance.js'
 import { registerSchema, loginSchema, updateProfileSchema, bookAppointmentSchema, appointmentIdSchema, appointmentIdQuerySchema, listQuerySchema, rescheduleSchema } from '../validators/schemas.js'
 
@@ -15,7 +15,7 @@ const registerLimit = rateLimit({ name: 'user-register', windowMs: 60 * 60 * 100
 const bookLimit = rateLimit({ name: 'book', windowMs: 60 * 60 * 1000, max: 30 })
 const profileLimit = rateLimit({ name: 'profile', windowMs: 10 * 60 * 1000, max: 30, message: 'Too many profile changes, please wait a few minutes' })
 const actionLimit = rateLimit({ name: 'user-action', windowMs: 10 * 60 * 1000, max: 40, message: 'Too many actions, please wait a few minutes' })
-const readLimit = memoryLimit({ name: 'user-read', windowMs: 60 * 1000, max: 120, message: 'Too many requests, please slow down and try again in a minute' })
+const readLimit = ipLimit({ name: 'user-read', windowMs: 60 * 1000, max: 120, message: 'Too many requests, please slow down and try again in a minute' })
 const payLimit = rateLimit({ name: 'pay', windowMs: 10 * 60 * 1000, max: 15 })
 
 userRouter.post('/register', registerLimit, validate(registerSchema), registerUser)

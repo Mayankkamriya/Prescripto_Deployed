@@ -3,7 +3,7 @@ import { doctorList, doctorById, loginDoctor, appointmentsDoctors, appointmentCo
 import { sendEmailAsDoctor } from '../controllers/emailController.js'
 import authDoctor from '../middlewares/authDoctor.js'
 import validate from '../middlewares/validate.js'
-import rateLimit, { memoryLimit } from '../middlewares/rateLimit.js'
+import rateLimit, { ipLimit } from '../middlewares/rateLimit.js'
 import { lightMaintenance } from '../middlewares/maintenance.js'
 import { loginSchema, appointmentIdSchema, doctorUpdateProfileSchema, listQuerySchema, sendEmailSchema, doctorListQuerySchema, doctorIdParamSchema } from '../validators/schemas.js'
 
@@ -12,7 +12,7 @@ const doctorRouter = express.Router()
 const authLimit = rateLimit({ name: 'doctor-auth', windowMs: 15 * 60 * 1000, max: 15, message: 'Too many attempts, please try again in 15 minutes' })
 
 // public reads: a light per-address limit on top of the API-wide one
-const publicRead = memoryLimit({ name: 'doctor-read', windowMs: 60 * 1000, max: 120, message: 'Too many requests, please slow down and try again in a minute' })
+const publicRead = ipLimit({ name: 'doctor-read', windowMs: 60 * 1000, max: 120, message: 'Too many requests, please slow down and try again in a minute' })
 const writeLimit = rateLimit({ name: 'doctor-write', windowMs: 10 * 60 * 1000, max: 60, message: 'Too many actions, please wait a few minutes' })
 
 doctorRouter.get('/list', publicRead, validate(doctorListQuerySchema, 'query'), lightMaintenance, doctorList)
